@@ -9,7 +9,7 @@ const relay=Boolean(document.querySelector('meta[name="speedfeet-ign-relay"]'));
 const radeView=[[48.307,-4.515],[48.365,-4.406]];
 const imageBounds=[[48.252,-4.547],[48.420,-4.375]];
 const radeCenter=[48.334,-4.470];
-function create(container,onStatus,{compact=false,onExplore=null}={}){
+function create(container,onStatus,{compact=false}={}){
  const L=window.L,C=window.SpeedFeetRegattaCore;
  if(!container||!L||!C)return null;
  const ll=p=>[p.latitude,p.longitude];
@@ -21,7 +21,7 @@ function create(container,onStatus,{compact=false,onExplore=null}={}){
  function layout(){
    const width=container.clientWidth,height=container.clientHeight;
    if(width<2||height<2)return false;
-   const size=requestedAngle?Math.ceil(Math.hypot(width,height)):0;
+   const size=following&&!compact?Math.ceil(Math.hypot(width,height)):0;
    const changed=w!==width||h!==height||rotator.dataset.rotated!==String(Boolean(size));
    if(changed){
     w=width;h=height;
@@ -46,12 +46,17 @@ function create(container,onStatus,{compact=false,onExplore=null}={}){
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(queueLayout):null;
  observer?.observe(container);
  function setFollowing(follow,bearing){
-   if(following!==follow&&!compact){for(const handler of [map.dragging,map.touchZoom,map.doubleClickZoom,map.boxZoom,map.keyboard]){if(follow)handler?.disable();else handler?.enable();}}
-   following=follow;requestedAngle=Number.isFinite(bearing)?bearing:0;layout();
+   if(following!==follow&&!compact){
+    for(const handler of [map.dragging,map.doubleClickZoom,map.boxZoom,map.keyboard]){if(follow)handler?.disable();else handler?.enable();}
+    map.options.touchZoom=follow?'center':true;
+    map.options.scrollWheelZoom=follow?'center':true;
+   }
+   following=follow;
+   if(!touching&&!map._animatingZoom)requestedAngle=Number.isFinite(bearing)?bearing:0;
+   layout();
  }
  function explore(e){
    if(e.type==='touchstart'){touching=e.touches.length>1;if(compact&&!touching)return;}
-   if(following&&!compact)onExplore?.();
    explored=true;fitAgain=false;
  }
  for(const name of ['pointerdown','touchstart','wheel'])if(!compact||name==='touchstart')rotator.addEventListener(name,explore,{capture:true,passive:true});
@@ -66,7 +71,7 @@ function create(container,onStatus,{compact=false,onExplore=null}={}){
  function clearPreview(){if(preview){preview.off();preview.remove();preview=null;}previewReady=false;}
  function addPreview(){
   if(!allowPreview||preview)return;
-  preview=L.imageOverlay(new URL('./demo-rade-ign.jpg?v=3409',document.baseURI).href,imageBounds,{interactive:false,pane:'sfArchive',attribution:'© IGN · BD ORTHO® · Licence Ouverte'});
+  preview=L.imageOverlay(new URL('./demo-rade-ign.jpg?v=3410',document.baseURI).href,imageBounds,{interactive:false,pane:'sfArchive',attribution:'© IGN · BD ORTHO® · Licence Ouverte'});
   preview.on('load',()=>{previewReady=true;if(!loaded)report(tryOnline?'preview-loading':'preview');});
   preview.on('error',()=>{previewReady=false;if(!tryOnline)report('unavailable');});
   preview.addTo(map);
@@ -104,7 +109,7 @@ function create(container,onStatus,{compact=false,onExplore=null}={}){
    const useRade=!overviewItems.length&&!items.length;
    const canPreview=useRade||brest||items.some(x=>area.contains(ll(x)));
    const newKey=JSON.stringify([committee,pin,points,useRade]);
-   if(force||!wasReady||(!explored&&!compact&&newKey!==fitKey)||(follow&&!wantedFollow)){
+   if(force||!wasReady||(!explored&&!compact&&!wantedFollow&&newKey!==fitKey)||(follow&&!wantedFollow)){
     fitKey=newKey;
     map.invalidateSize({pan:true});
     const options={animate:false};
@@ -122,7 +127,7 @@ function create(container,onStatus,{compact=false,onExplore=null}={}){
     ready=true;
     if(!wasReady){fitAgain=true;queueLayout();}
    }
-   if(follow&&C.ok(boat)&&!touching&&Date.now()>afterPinch&&!map.getCenter().equals(ll(boat)))map.panTo(ll(boat),{animate:false});
+   if(follow&&C.ok(boat)&&!touching&&!map._animatingZoom&&Date.now()>afterPinch&&!map.getCenter().equals(ll(boat)))map.panTo(ll(boat),{animate:false});
    lastPositions=items.length?items:[{latitude:radeCenter[0],longitude:radeCenter[1]}];
    if(allowPreview!==canPreview){allowPreview=canPreview;source=null;}
    layer(kind,online);
@@ -137,7 +142,7 @@ function create(container,onStatus,{compact=false,onExplore=null}={}){
      if(Number.isFinite(simWind)&&i>0){const prev=points[i-1],r=C.range(prev,p),d=C.offset(prev,p),mid=C.position(prev,d.x/2,d.y/2);
        L.marker(ll(mid),{interactive:false,keyboard:false,icon:L.divIcon({className:'sf-photo-angle',html:'<span>'+String(Math.round(C.angle(r.bearing,simWind)))+'°</span>'})}).addTo(overlay);}
    });
-   if(C.ok(boat)){
+   if(C.ok(boat)&&(!follow||compact)){
     const h=Number.isFinite(boat.heading)?boat.heading:null;
     L.circleMarker(ll(boat),{radius:11,weight:2,color:'#f9fdff',fillColor:'#139bd6',fillOpacity:.85,interactive:false}).addTo(overlay);
     if(h!==null)L.marker(ll(boat),{interactive:false,keyboard:false,icon:L.divIcon({className:'sf-photo-boat',iconSize:[22,22],html:'<span style="transform:rotate('+h+'deg)">▲</span>'})}).addTo(overlay);

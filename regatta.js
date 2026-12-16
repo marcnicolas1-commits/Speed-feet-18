@@ -14,6 +14,7 @@ const carto=$('btnWind').cloneNode(false);carto.id='sf-carto';carto.innerHTML='<
 const navMenu=$('navigationOptionsModal').querySelector('.modalContent');
 navMenu.insertAdjacentHTML('beforeend','<button id="sf-courses" class="secondaryButton sf-menu-extra" type="button" hidden>Choisir le parcours</button><button id="sf-nav-prefs" class="secondaryButton sf-menu-extra" type="button">Réglages régate</button>');
 $('settingsPage')?.querySelector('#btnSaveSettings')?.insertAdjacentHTML('afterend','<button id="sf-settings-prefs" class="secondaryButton fullWidthAction" type="button">Réglages régate</button>');
+if(demo)navMenu.insertAdjacentHTML('beforeend','<button id="sf-demo-toggle" class="secondaryButton sf-menu-extra" type="button">DÉMO · Lancer l’approche</button><button id="sf-demo-line" class="secondaryButton sf-menu-extra" type="button" hidden>Effacer la ligne de démo</button>');
 const mark=$('btnMarker').cloneNode(true);$('btnMarker').replaceWith(mark);mark.id='sf-marker';
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);
 const overlays=document.createElement('div');
@@ -21,10 +22,10 @@ overlays.innerHTML=`
 <dialog id="sf-map-dialog" class="sf-full">
  <div id="sf-map" class="sf-map" aria-label="Carte GPS plein écran"></div>
  <div id="sf-wind-guide" class="sf-wind-guide" aria-hidden="true" hidden></div>
- <button id="sf-wind-indicator" class="sf-wind-indicator" type="button" aria-label="Régler l’axe du vent : maintenir et tourner" aria-describedby="sf-wind-description"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 33V7M12 15l8-8 8 8"/></svg><span id="sf-wind-value">Vent</span></button>
- <div id="sf-wind-hint" class="sf-wind-hint" hidden><span>Maintiens la flèche et tourne au doigt.</span><button id="sf-hide-wind" type="button" hidden>Masquer</button></div><div id="sf-wind-description" class="sf-sr">Maintenir puis tourner et relâcher pour verrouiller. Au clavier : utiliser les flèches pour régler l’axe.</div>
- <header><button id="sf-close-map" type="button" aria-label="Retour au cadran">✕</button><b id="sf-map-top">— nd · —</b><button id="sf-map-orient" type="button" aria-pressed="false">Nord ↑</button></header>
- <div class="sf-map-tools"><button id="sf-map-minus" type="button" aria-label="Zoom arrière">−</button><button id="sf-map-plus" type="button" aria-label="Zoom avant">+</button><button id="sf-map-wide" type="button">Vue d’ensemble</button></div>
+ <button id="sf-wind-indicator" class="sf-wind-indicator" type="button" aria-label="Régler l’axe du vent" aria-expanded="false" aria-describedby="sf-wind-description"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="sf-wind-flow" d="M12 32V10 M20 36V4 M28 28V12"/><path class="sf-wind-tip" d="m17 9 3-5 3 5"/></svg><span id="sf-wind-value">Vent</span></button>
+ <div id="sf-wind-hint" class="sf-wind-hint" hidden><span>Indique d’où vient le vent.</span><button id="sf-wind-dial" class="sf-wind-dial" type="button" aria-label="Rose du vent. Touche ou fais glisser vers sa provenance."><span>N</span><span>E</span><span>S</span><span>O</span><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 31V8M15 15l5-7 5 7"/></svg></button><button id="sf-hide-wind" type="button" hidden>Masquer</button></div><div id="sf-wind-description" class="sf-sr">Un appui ouvre la rose du vent. Maintenir puis tourner et relâcher règle directement l’axe. Au clavier : utiliser les flèches.</div>
+ <header><button id="sf-close-map" type="button" aria-label="Retour au cadran">✕</button><div class="sf-map-speed"><small>Vitesse GPS</small><b id="sf-map-top">— nd</b><time id="sf-map-time">—</time></div><button id="sf-map-orient" type="button" aria-pressed="false">Nord en haut</button></header>
+ <div id="sf-map-cursor" class="sf-map-cursor" aria-hidden="true" hidden><svg viewBox="0 0 32 32"><path d="M16 3 26 27 16 22 6 27Z"/></svg></div>
  <aside><div class="sf-map-foot"><select id="sf-map-layer" aria-label="Fond de carte"><option value="photo">Photo IGN</option><option value="plan">Plan IGN</option><option value="schematic">Schéma GPS</option></select></div><div id="sf-map-caption">Schéma GPS · pas une carte marine</div></aside>
 </dialog>
 <dialog id="sf-prefs-dialog" class="sf-dialog"><header><b>Réglages régate</b><button id="sf-prefs-close" type="button" aria-label="Fermer">×</button></header>
@@ -58,29 +59,52 @@ let courses=[];
 try{courses=JSON.parse(localStorage.getItem(KEY)||'[]').map(C.cleanCourse).filter(Boolean);}catch{}
 if(demo&&courses.length===0)courses=demo.courses.map(C.cleanCourse);
 let draft=null,zoom=1,sim=false,simWind=270,voice=null,voiceWanted=false,voiceStatus='',voiceSnapshot=null,lastKey='',lastMapKey='',editTransform=null,uiMessage='',msgUntil=0,undo=null,lastNavId=null;
-let photo=null,mini=null,mapLayer="photo",photoFit=false,photoStatus="",miniStatus="",audioHint="",touchUntil=0,miniKey='',orientation='north',overview=false,rotation=0,mapFree=false;
+let photo=null,mini=null,mapLayer="photo",photoFit=false,photoStatus="",miniStatus="",audioHint="",touchUntil=0,miniKey='',orientation='north',overview=false,rotation=0,mapFollow=false,lastBoatHeading=null;
 const PREFS=KEY+'-prefs';
 let prefs={auto:false,radius:30},arrival=null,cadranLayout='carte';
-let windGrab=null,windHintTimer=0,skipWindClick=0;
+let windGrab=null,skipWindClick=0;
 const normAngle=x=>((x%360)+360)%360;
 try{const stored=JSON.parse(localStorage.getItem(PREFS));if(stored){if(Number.isInteger(stored.radius)&&stored.radius>=10&&stored.radius<=200)prefs={auto:stored.auto===true,radius:stored.radius};orientation=stored.orientation==='gps'?'gps':'north';cadranLayout=stored.cadranLayout==='instruments'?'instruments':'carte';}}catch{}
 function persistPrefs(){try{localStorage.setItem(PREFS,JSON.stringify({...prefs,orientation,cadranLayout}));return true;}catch{return false;}}
 const miniHost=document.createElement('section');miniHost.id='sf-mini-shell';miniHost.hidden=true;
-miniHost.innerHTML='<div id="sf-mini-map" class="sf-map" aria-label="Aperçu de la carte"></div><button id="sf-mini-open" type="button" aria-label="Agrandir la carte">⤢ <span>Agrandir</span></button><span id="sf-mini-caption"></span>';
+miniHost.innerHTML='<div id="sf-mini-map" class="sf-map" aria-label="Aperçu de la carte"></div><button id="sf-mini-open" type="button" aria-label="Agrandir la carte">⤢</button><span id="sf-mini-caption"></span>';
 const layoutGrip=document.createElement('button');layoutGrip.id='sf-layout-grip';layoutGrip.type='button';layoutGrip.className='sf-layout-grip';layoutGrip.hidden=true;
 panel.before(miniHost,layoutGrip);
 function refreshLayout(){
  $('navigationPage').dataset.sfLayout=cadranLayout;
- layoutGrip.textContent=cadranLayout==='carte'?'≡  Carte':'≡  Instruments';
+ layoutGrip.innerHTML='<span class="sf-grip-line" aria-hidden="true"></span>';
  layoutGrip.setAttribute('aria-label',cadranLayout==='carte'?'Tirer vers le haut ou toucher pour agrandir les instruments':'Tirer vers le bas ou toucher pour agrandir la carte');
  layoutGrip.setAttribute('aria-pressed',String(cadranLayout==='instruments'));
 }
 function setLayout(next){if(cadranLayout!==next){cadranLayout=next;refreshLayout();persistPrefs();}}
 refreshLayout();
 let gripStart=null,skipGripClick=0;
-layoutGrip.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;gripStart={id:e.pointerId,y:e.clientY};layoutGrip.setPointerCapture(e.pointerId);});
-layoutGrip.addEventListener('pointerup',e=>{if(gripStart?.id!==e.pointerId)return;const delta=e.clientY-gripStart.y;gripStart=null;if(Math.abs(delta)>15){skipGripClick=Date.now()+450;setLayout(delta<0?'instruments':'carte');}});
-layoutGrip.addEventListener('pointercancel',()=>{gripStart=null;});
+function liveGrip(y){
+ if(!gripStart)return;
+ const page=$('navigationPage');
+ const mix=Math.max(0,Math.min(1,gripStart.mix+(gripStart.y-y)/gripStart.range));
+ page.style.setProperty('--sf-grip-size',(gripStart.max-(gripStart.max-gripStart.min)*mix)+'px');
+ page.style.setProperty('--sf-grip-mix',mix.toFixed(3));
+ page.classList.add('sf-grip-dragging');
+}
+function beginGrip(y,id){
+ const vh=document.documentElement.clientHeight;
+ const min=Math.max(128,Math.min(255,vh*.24)),max=Math.max(225,Math.min(480,vh*.39));
+ gripStart={id,y,min,max,range:Math.max(32,max-min),mix:cadranLayout==='carte'?0:1};
+}
+function endGrip(y,id,cancel=false){
+ if(gripStart?.id!==id)return;
+ const delta=y-gripStart.y,n=$('navigationPage');
+ gripStart=null;n.classList.remove('sf-grip-dragging');n.style.removeProperty('--sf-grip-size');n.style.removeProperty('--sf-grip-mix');
+ if(!cancel&&Math.abs(delta)>15){skipGripClick=Date.now()+450;setLayout(delta<0?'instruments':'carte');}
+}
+layoutGrip.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||!e.isPrimary||e.button!==0)return;beginGrip(e.clientY,e.pointerId);layoutGrip.setPointerCapture(e.pointerId);});
+layoutGrip.addEventListener('pointermove',e=>{if(gripStart?.id===e.pointerId)liveGrip(e.clientY);});
+layoutGrip.addEventListener('pointerup',e=>endGrip(e.clientY,e.pointerId));
+layoutGrip.addEventListener('pointercancel',e=>endGrip(e.clientY,e.pointerId,true));
+layoutGrip.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;e.preventDefault();const p=e.changedTouches[0];beginGrip(p.clientY,'t'+p.identifier);},{passive:false});
+layoutGrip.addEventListener('touchmove',e=>{for(const p of e.changedTouches){if(gripStart?.id==='t'+p.identifier){e.preventDefault();liveGrip(p.clientY);break;}}},{passive:false});
+for(const type of ['touchend','touchcancel'])layoutGrip.addEventListener(type,e=>{for(const p of e.changedTouches){if(gripStart?.id==='t'+p.identifier){e.preventDefault();endGrip(p.clientY,'t'+p.identifier,type==='touchcancel');break;}}},{passive:false});
 layoutGrip.onclick=e=>{if(e.detail!==0&&Date.now()<skipGripClick)return;setLayout(cadranLayout==='carte'?'instruments':'carte');};
 
 const nav=()=>H.active;
@@ -191,21 +215,39 @@ function countdownTick(s){
  if(C.left(s.startAt)===0){s.phase='race';stopVoice();event('start',{startAt:s.startAt});H.checkpoint();lastKey='';}
 }
 function startEndButton(key,label,isSet,icon){
- return '<button class="sf-start-point'+(isSet?' sf-pointed':'')+'" type="button" data-act="'+key+'" aria-label="'+(isSet?'Repointer ':'Pointer ')+label+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg><span>'+label+(isSet?' ✓':'')+'</span></button>';
+ return '<button class="sf-start-point'+(isSet?' sf-pointed':'')+'" type="button" data-act="'+key+'" aria-label="'+(isSet?'Repointer ':'Pointer ')+label+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg></button>';
+}
+function startRay(x,y,dx,dy){
+ let begin=0,end=Infinity;
+ for(const [v,d,min,max] of [[x,dx,12,388],[y,dy,13,143]]){
+  if(Math.abs(d)<1e-8){if(v<min||v>max)return '';continue;}
+  const lo=(min-v)/d,hi=(max-v)/d;begin=Math.max(begin,Math.min(lo,hi));end=Math.min(end,Math.max(lo,hi));
+ }
+ return end>begin&&Number.isFinite(end)?'<path class="sf-start-ray" d="M'+(x+begin*dx)+' '+(y+begin*dy)+'L'+(x+end*dx)+' '+(y+end*dy)+'"/>':'';
 }
 function startDiagram(s,p,projection){
- const a=s.ends.pin,b=s.ends.committee,f=C.line(a,b,p),x0=35,x1=295,y0=44;
+ const a=s.ends.pin,b=s.ends.committee,f=C.line(a,b,p),x0=58,x1=342,y0=78,ky=1.16;
  const lineStyle=a&&b?'sf-start-line':'sf-start-line sf-start-unset';
- let boat='';
+ let scale='',boat='';
+ for(const side of [-1,1])for(const m of [10,25,50]){
+  const y=y0+side*m*ky;
+  scale+='<path d="M29 '+y+'h8"/><text x="25" y="'+(y+3)+'" text-anchor="end">'+m+' m</text>';
+ }
  if(f){
-  const at=x0+(x1-x0)*f.along/f.length,x=Math.min(315,Math.max(15,at)),y=y0+Math.sign(f.across)*Math.min(32,6+Math.log1p(Math.abs(f.across))*4);
+  const kx=(x1-x0)/f.length,trueX=x0+f.along*kx,trueY=y0+f.across*ky;
+  const x=Math.min(388,Math.max(12,trueX)),y=Math.min(y0+50*ky,Math.max(y0-50*ky,trueY));
   const rel=C.offset(a,b),d=Number.isFinite(p.heading)?p.heading*Math.PI/180-Math.atan2(rel.x,rel.y):null;
-  const rotation=d===null?null:Math.atan2(Math.cos(d),Math.sin(d))*180/Math.PI;
-  const aim=projection?.status==='crossing'?x0+(x1-x0)*(1-projection.target/f.length):null;
-  if(aim!=null)boat+='<path class="sf-offset" d="M'+x+' '+y+'L'+aim+' '+y0+'"/><circle class="sf-aim" cx="'+aim+'" cy="'+y0+'" r="3.5"/>';
+  const rotation=d===null?null:Math.atan2(kx*Math.cos(d),ky*Math.sin(d))*180/Math.PI;
+  if(d!==null&&projection&&projection.status!=='missing'&&projection.status!=='no-course')boat+=startRay(trueX,trueY,kx*Math.cos(d),-ky*Math.sin(d));
+  if(projection?.status==='crossing'){
+   const aim=x0+(x1-x0)*(1-projection.target/f.length);
+   boat+='<circle class="sf-aim" cx="'+aim+'" cy="'+y0+'" r="4"/>';
+  }
   boat+='<circle class="sf-halo" cx="'+x+'" cy="'+y+'" r="10"/>'+(rotation===null?'<circle class="sf-boat" cx="'+x+'" cy="'+y+'" r="5"/>':'<path class="sf-boat" transform="translate('+x+' '+y+') rotate('+rotation+')" d="M0 -8L-5 6L0 3L5 6Z"/>');
  }
- return '<svg class="sf-start-sketch sf-start-diagram" viewBox="0 0 330 88" role="img" aria-label="Schéma de départ, bouée à gauche et comité à droite"><path class="'+lineStyle+'" d="M'+x0+' '+y0+'H'+x1+'"/><circle class="sf-end" cx="'+x0+'" cy="'+y0+'" r="4"/><circle class="sf-end" cx="'+x1+'" cy="'+y0+'" r="4"/>'+boat+'</svg>';
+ return '<div class="sf-start-graphic"><svg class="sf-start-geometry" viewBox="0 0 400 156" preserveAspectRatio="none" role="img" aria-label="Schéma de départ : bouée à gauche, comité à droite"><g class="sf-start-scale">'+scale+'</g><path class="'+lineStyle+'" d="M'+x0+' '+y0+'H'+x1+'"/></svg>'+
+ startEndButton('pin','Bouée',a,'M4 20h16m-6 0v-6a2 2 0 0 0-4 0v6m2-8V5m-2 0h4')+
+ startEndButton('committee','Comité',b,'M3 15h18l-3 5H6zm9 0V4m0 1h7l-4 3 4 3h-7')+'<svg class="sf-start-track" viewBox="0 0 400 156" preserveAspectRatio="none" aria-hidden="true">'+boat+'</svg></div>';
 }
 function crossingPanel(proj,remaining){
  const d=proj?.status!=='missing'&&Number.isFinite(proj?.distance)?met(proj.distance):'—';
@@ -257,8 +299,7 @@ function renderPanel(s,m,p){
  const nav=H.active,projection=C.predictCrossing(s.ends.committee,s.ends.pin,p,nav?.currentSpeedKn,p?.heading);
  const tick=C.left(s.startAt),running=s.phase==='countdown';
  return '<div class="sf-start-face"><div class="sf-timer" aria-label="Temps avant le départ">'+timeText(running?tick:s.duration)+'</div><button class="sf-start-map" type="button" data-act="map" aria-label="Agrandir la carte">⤢</button>'+
- startEndButton('pin','Bouée',s.ends.pin,'M4 20h16m-6 0v-6a2 2 0 0 0-4 0v6m2-8V5m-2 0h4')+
- startEndButton('committee','Comité',s.ends.committee,'M3 15h18l-3 5H6zm9 0V4m0 1h7l-4 3 4 3h-7')+startDiagram(s,p,projection)+'</div>'+
+ startDiagram(s,p,projection)+'</div>'+
  crossingPanel(projection,running?Math.max(0,(s.startAt-Date.now())/1000):null)+
  '<div class="sf-row sf-start-actions">'+(running?'<button data-act="sync" class="sf-primary" type="button">Recaler</button><button data-act="reset" type="button">Arrêter</button>':'<label class="sf-sr" for="sf-duration">Durée du chrono</label><select id="sf-duration"><option value="300"'+(s.duration===300?' selected':'')+'>5 min</option><option value="240"'+(s.duration===240?' selected':'')+'>4 min</option><option value="180"'+(s.duration===180?' selected':'')+'>3 min</option><option value="120"'+(s.duration===120?' selected':'')+'>2 min</option><option value="60"'+(s.duration===60?' selected':'')+'>1 min</option></select><button data-act="start" class="sf-primary" type="button">Lancer le chrono</button>')+'</div>'+
  '<div class="sf-row sf-secondary">'+(audio.supported?'<button data-act="audio" type="button">Tester le son</button>':'')+(undo?'<button data-act="undo" type="button">Annuler le pointage</button>':'')+
@@ -267,7 +308,7 @@ function renderPanel(s,m,p){
 }
 function demoLabel(){return demo.finished?'DÉMO · Approche terminée':demo.paused?(demo.elapsedSeconds<1?'DÉMO · Lancer l’approche':'DÉMO · Reprendre'):'DÉMO · Pause';}
 function paint(force=false){
- const n=nav();if(lastNavId!==n?.id){demo?.bindNavigation(n?.id);lastNavId=n?.id;undo=null;stopVoice();audio.reset();lastKey='';}
+ const n=nav();if(lastNavId!==n?.id){lastBoatHeading=null;demo?.bindNavigation(n?.id);lastNavId=n?.id;undo=null;stopVoice();audio.reset();lastKey='';}
  panel.hidden=!n||!H.visible;miniHost.hidden=!n||!H.visible;layoutGrip.hidden=true;if(!n){stopMini();stopVoice();if($('sf-map-dialog').open)$('sf-map-dialog').close();if($('sf-course-dialog').open)$('sf-course-dialog').close();return;}
  const s=state(),now=Date.now(),p=currentFix(25);
  if(carryStartEnds(s)){H.checkpoint();lastKey='';}
@@ -275,6 +316,12 @@ function paint(force=false){
  const arrived=autoWaypoint(s,p,now);
  if(arrived){markNext('auto',arrived);return;}
  miniHost.hidden=!H.visible||m==='pre';layoutGrip.hidden=miniHost.hidden;
+ if(demo){
+  const button=$('sf-demo-toggle'),line=$('sf-demo-line');
+  button.textContent=demoLabel();button.disabled=demo.finished;
+  line.hidden=m!=='pre'||s.phase!=='ready';
+  line.textContent=s?.ends?.pin||s?.ends?.committee?'Effacer la ligne de démo':'Rétablir la ligne de démo';
+ }
  $('sf-courses').hidden=m==='balade';
  $('sf-next-row').hidden=m!=='race'||!s?.course?.points?.[s.leg];
  if(!miniHost.hidden&&!$('sf-map-dialog').open)paintMini(s,n,p);
@@ -283,19 +330,21 @@ function paint(force=false){
  $('navigationPage').dataset.sfPhase=m;$('sf-mode').textContent=m==='balade'?'Passer en mode régate':'Revenir en balade';
  const key=JSON.stringify([n.id,m,p?.timestamp,s?.phase,s?.startAt,C.left(s?.startAt,now),s?.course?.id,s?.leg,s?.endsDay,demo?.paused,demo?.finished,audioHint,voiceStatus,msgUntil>now?uiMessage:'']);
  if((force||key!==lastKey)&&Date.now()>touchUntil&&!panel.contains(document.activeElement?.closest('select, input'))){const focused=panel.contains(document.activeElement)?document.activeElement.dataset.act:null;
-   panel.innerHTML=renderPanel(s,m,p)+(msgUntil>now?'<div class="sf-msg" role="status">'+esc(uiMessage)+'</div>':'')+(demo?'<button data-act="demo" class="sf-demo-btn" type="button"'+(demo.finished?' disabled':'')+'>'+demoLabel()+'</button>':'');
+   panel.innerHTML=renderPanel(s,m,p)+(msgUntil>now?'<div class="sf-msg" role="status">'+esc(uiMessage)+'</div>':'');
    if(focused)panel.querySelector('[data-act="'+focused+'"]')?.focus({preventScroll:true});
    panel.hidden=!panel.innerHTML||!H.visible;panel.classList.toggle('sf-empty',!panel.innerHTML);lastKey=key;
  }
  if($('sf-map-dialog').open){
-  $('sf-map-top').textContent=(p?Number(n.currentSpeedKn||0).toFixed(1)+' nd':'— nd')+' · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  const gpsUp=orientation==='gps'&&!overview&&!mapFree;
-  const h=gpsUp&&p&&Number(n.currentSpeedKn)>=1&&Number.isFinite(p.heading)?p.heading:null;
-  rotation=windGrab?.active?windGrab.rotation:(h??0);
-  $('sf-map-orient').textContent=!gpsUp?'Nord ↑':h===null?'Axe GPS · attente':'Axe GPS ↑';
-  $('sf-map-orient').setAttribute('aria-pressed',String(gpsUp));
+  $('sf-map-top').textContent=p?Number(n.currentSpeedKn||0).toFixed(1)+' nd':'— nd';
+  $('sf-map-time').textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  if(p&&Number(n.currentSpeedKn)>=1&&Number.isFinite(p.heading))lastBoatHeading=p.heading;
+  rotation=windGrab?.active?windGrab.rotation:(mapFollow?(lastBoatHeading??0):0);
+  $('sf-map-orient').textContent=mapFollow?'Bateau en haut':'Nord en haut';
+  $('sf-map-orient').setAttribute('aria-pressed',String(mapFollow));
+  $('sf-map-cursor').hidden=!(mapFollow&&p);
+  $('sf-map-cursor').classList.toggle('sf-cursor-no-heading',lastBoatHeading===null);
   drawWind();
-  const k=JSON.stringify([n.id,p?.timestamp,rotation,overview,mapFree,zoom,sim,simWind,s?.course?.id,s?.leg,s?.ends,mapLayer,photoStatus,navigator.onLine]);
+  const k=JSON.stringify([n.id,p?.timestamp,rotation,overview,mapFollow,zoom,sim,simWind,s?.course?.id,s?.leg,s?.ends,mapLayer,photoStatus,navigator.onLine]);
   if(force||k!==lastMapKey){
    paintPhoto(s,n,p,rotation);
    lastMapKey=k;
@@ -312,7 +361,6 @@ panel.addEventListener('pointerdown',e=>{if(e.target.closest('[data-act]'))touch
 panel.addEventListener('pointercancel',()=>{touchUntil=0;});
 panel.addEventListener('pointerup',()=>{touchUntil=Math.min(touchUntil,Date.now()+100);});
 panel.addEventListener('click',e=>{const act=e.target.closest('[data-act]')?.dataset.act;touchUntil=0;const s=state();
- if(act==='demo'){demo?.toggle();lastKey='';paint(true);return;}
  if(act==='map'){openMap();return;}
  if(!s)return;
  if(act==='committee'||act==='pin')pointEnd(act);
@@ -325,6 +373,16 @@ panel.addEventListener('click',e=>{const act=e.target.closest('[data-act]')?.dat
  else if(act==='voice'){if(voiceWanted)stopVoice();else if(confirm('Activer le micro jusqu’au départ ? La reconnaissance peut utiliser le service vocal du navigateur.'))beginVoice();lastKey='';paint(true);}
 });
 $('sf-mode').addEventListener('click',modeSwitch);
+if(demo){
+ $('sf-demo-toggle').onclick=()=>{demo.toggle();H.closeMenus();lastKey='';paint(true);};
+ $('sf-demo-line').onclick=()=>{
+  const s=state();if(phase(s)!=='pre'||s.phase!=='ready')return;
+  const clear=Boolean(s.ends.pin||s.ends.committee),timestamp=new Date().toISOString();
+  s.ends=clear?{}:{committee:{...demo.ends.committee,timestamp},pin:{...demo.ends.pin,timestamp}};
+  s.endsDay=localStartDay();undo=null;writeStartEnds(s);H.closeMenus();save();
+ };
+}
+
 function stopPhoto(){if(photo){photo.destroy();photo=null;}$('sf-map').classList.remove('sf-aerial');}
 function stopMini(){if(mini){mini.destroy();mini=null;}miniKey='';miniStatus='';}
 function mapData(s,n,p){const ends=s?.ends||{};return {boat:p,points:s?.course?.points??[],track:(n.track??[]).slice(-180).filter((x,i)=>i%3===0&&C.ok(x)),committee:ends.committee,pin:ends.pin,leg:s?.leg??0,online:navigator.onLine,brest:Boolean(demo)};}
@@ -353,16 +411,16 @@ function paintPhoto(s,n,p,h){
   photo=window.SpeedFeetPhoto.create(host.firstElementChild,(status)=>queueMicrotask(()=>{
     if(!$('sf-map-dialog').open||photoStatus===status)return;
     photoStatus=status;lastMapKey='';paint();
-  }),{onExplore:()=>{mapFree=true;overview=true;lastMapKey='';paint();}});
+  }));
   if(!photo){photoStatus='unavailable';host.innerHTML=mapPiece(s,true);return;}
   photoFit=true;
  }
- photo.refresh({...mapData(s,n,p),simWind:sim?simWind:null,kind:mapLayer,rotation:h??0,overview,follow:orientation==='gps'&&!overview&&!mapFree&&C.ok(p)},photoFit);
+ photo.refresh({...mapData(s,n,p),simWind:sim?simWind:null,kind:mapLayer,rotation:h??0,overview,follow:mapFollow},photoFit);
  photoFit=false;
 }
 function openMap(){
  if(!nav()||$('sf-map-dialog').open)return;
- overview=true;mapFree=false;zoom=1;photoStatus='';$('sf-map-dialog').showModal();paint(true);
+ overview=true;mapFollow=false;zoom=1;photoStatus='';$('sf-map-dialog').showModal();paint(true);
 }
 carto.addEventListener('click',()=>{if(!nav())return;if(phase(state())==='balade')modeSwitch();else openCourses();});
 $('sf-mini-open').onclick=openMap;
@@ -370,13 +428,10 @@ $('sf-close-map').onclick=()=>$('sf-map-dialog').close();
 $('sf-map-dialog').addEventListener('close',()=>{finishWind(false);hideWindHint();stopPhoto();lastMapKey='';miniKey='';paint(true);});
 $('sf-map-layer').onchange=e=>{mapLayer=e.target.value;photoStatus='';lastMapKey='';miniKey='';paint(true);};
 for(const name of ['online','offline'])window.addEventListener(name,()=>{photo?.retry();mini?.retry();lastMapKey=miniKey='';paint(true);});
-$('sf-map-plus').onclick=()=>{if(photo)photo.zoom(1);else{zoom=Math.min(5,zoom*1.35);paint(true);}};
-$('sf-map-minus').onclick=()=>{if(photo)photo.zoom(-1);else{zoom=Math.max(.35,zoom/1.35);paint(true);}};
-$('sf-map-wide').onclick=()=>{overview=true;mapFree=false;zoom=1;photo?.reset();photoFit=true;paint(true);};
-$('sf-map-orient').onclick=()=>{const wasFollowing=orientation==='gps'&&!overview&&!mapFree;
- orientation=wasFollowing?'north':'gps';overview=false;mapFree=false;photo?.reset();photoFit=true;persistPrefs();paint(true);
+$('sf-map-orient').onclick=()=>{
+ mapFollow=!mapFollow;overview=false;lastMapKey='';paint(true);
 };
-const windButton=$('sf-wind-indicator'),windGuide=$('sf-wind-guide'),windHint=$('sf-wind-hint');
+const windButton=$('sf-wind-indicator'),windGuide=$('sf-wind-guide'),windHint=$('sf-wind-hint'),windDial=$('sf-wind-dial');
 const windDirections=['N','NE','E','SE','S','SO','O','NO'];
 function drawWind(){
  const editing=Boolean(windGrab?.active),angle=editing?windGrab.value:simWind;
@@ -384,51 +439,73 @@ function drawWind(){
  windButton.classList.toggle('sf-wind-set',set);
  windButton.classList.toggle('sf-wind-editing',editing);
  windButton.style.setProperty('--sf-wind-angle',(set?normAngle(angle+180-rotation):0)+'deg');
+ windDial.style.setProperty('--sf-wind-from',normAngle(angle-rotation)+'deg');
  $('sf-wind-value').textContent=set?windDirections[Math.round(angle/45)%8]+' '+angleText(angle):'Vent';
- windButton.setAttribute('aria-label',set?'Vent venant de '+angle+' degrés. Maintenir et tourner pour régler.':'Régler l’axe du vent : maintenir et tourner');
+ windButton.setAttribute('aria-label',set?'Vent venant de '+angle+' degrés. Toucher ou maintenir pour régler.':'Régler l’axe du vent');
 }
-function hideWindHint(){clearTimeout(windHintTimer);windHint.hidden=true;}
-function showWindHint(){hideWindHint();windHint.hidden=false;$('sf-hide-wind').hidden=!sim;windHintTimer=setTimeout(hideWindHint,4500);}
+function hideWindHint(){windHint.hidden=true;windButton.setAttribute('aria-expanded','false');}
+function showWindHint(){windHint.hidden=false;windButton.setAttribute('aria-expanded','true');$('sf-hide-wind').hidden=!sim;}
 const pointerAngle=(x,y,cx,cy)=>Math.atan2(x-cx,cy-y)*180/Math.PI;
 function finishWind(commit){
  const grab=windGrab;if(!grab)return;
  clearTimeout(grab.timer);windGrab=null;windGuide.hidden=true;
- if(commit){skipWindClick=Date.now()+450;if(grab.active&&grab.moved){sim=true;simWind=grab.value;}else showWindHint();}
- if(windButton.hasPointerCapture(grab.id))windButton.releasePointerCapture(grab.id);
+ if(commit){
+  skipWindClick=Date.now()+650;
+  if(grab.active&&grab.moved){sim=true;simWind=grab.value;hideWindHint();}
+  else if(windHint.hidden)showWindHint();else hideWindHint();
+ }
+ if(typeof grab.id==='number'&&grab.el.hasPointerCapture(grab.id))grab.el.releasePointerCapture(grab.id);
  if($('sf-map-dialog').open)paint(true);
 }
-windButton.addEventListener('pointerdown',e=>{
- if(!e.isPrimary||e.button!==0||windGrab)return;
- hideWindHint();const g=windGrab={id:e.pointerId,x:e.clientX,y:e.clientY,active:false};
- windButton.setPointerCapture(e.pointerId);
- g.timer=setTimeout(()=>{
-   if(windGrab!==g)return;
-   const b=windButton.getBoundingClientRect();
-   g.active=true;g.rotation=rotation;g.value=simWind;
-   g.cx=b.left-46;g.cy=b.top+b.height/2;
-   g.baseline=pointerAngle(g.x,g.y,g.cx,g.cy);
-   const screen=$('sf-map-dialog').getBoundingClientRect();
-   windGuide.style.left=(g.cx-screen.left)+'px';windGuide.style.top=(g.cy-screen.top)+'px';
-   windGuide.hidden=false;drawWind();
- },420);
-});
-windButton.addEventListener('pointermove',e=>{
- const g=windGrab;if(g?.id!==e.pointerId)return;
- if(!g.active){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>13)finishWind(false);return;}
- if(Math.hypot(e.clientX-g.cx,e.clientY-g.cy)<12)return;
- const delta=pointerAngle(e.clientX,e.clientY,g.cx,g.cy)-g.baseline;
- if(Math.abs(normAngle(delta+180)-180)>=3)g.moved=true;
- g.value=Math.round(normAngle(simWind+delta))%360;drawWind();
-});
-windButton.addEventListener('pointerup',e=>{if(windGrab?.id===e.pointerId)finishWind(true);});
-for(const event of ['pointercancel','lostpointercapture'])windButton.addEventListener(event,e=>{if(windGrab?.id===e.pointerId)finishWind(false);});
-windButton.addEventListener('contextmenu',e=>e.preventDefault());
-windButton.onclick=e=>{if(e.detail!==0&&Date.now()<skipWindClick)return;showWindHint();};
-windButton.addEventListener('keydown',e=>{
- const step=['ArrowLeft','ArrowDown'].includes(e.key)?-5:['ArrowRight','ArrowUp'].includes(e.key)?5:0;
- if(!step)return;e.preventDefault();sim=true;simWind=normAngle(simWind+step);hideWindHint();paint(true);
-});
-$('sf-hide-wind').onclick=()=>{sim=false;hideWindHint();paint(true);};
+function beginWind(id,x,y,el,dial=false){
+ if(windGrab)return;
+ const r=el.getBoundingClientRect();
+ const g=windGrab={id,el,x,y,active:false,dial,value:simWind,rotation};
+ const arm=()=>{
+  if(windGrab!==g)return;
+  g.active=true;g.rotation=rotation;
+  g.cx=dial?r.left+r.width/2:r.left-46;g.cy=r.top+r.height/2;
+  g.baseline=pointerAngle(x,y,g.cx,g.cy);
+  if(dial){moveWind(id,x,y);return;}
+  hideWindHint();
+  const screen=$('sf-map-dialog').getBoundingClientRect();
+  windGuide.style.left=(g.cx-screen.left)+'px';windGuide.style.top=(g.cy-screen.top)+'px';
+  windGuide.hidden=false;drawWind();
+ };
+ if(dial)arm();else g.timer=setTimeout(arm,330);
+}
+function moveWind(id,x,y){
+ const g=windGrab;if(g?.id!==id)return;
+ if(!g.active)return;
+ if(Math.hypot(x-g.cx,y-g.cy)<12)return;
+ const angle=pointerAngle(x,y,g.cx,g.cy),delta=angle-g.baseline;
+ if(g.dial||Math.abs(normAngle(delta+180)-180)>=3)g.moved=true;
+ g.value=Math.round(normAngle(g.dial?angle+g.rotation:simWind+delta))%360;drawWind();
+}
+function wireWind(el,dial){
+ el.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||!e.isPrimary||e.button!==0||windGrab)return;
+  beginWind(e.pointerId,e.clientX,e.clientY,el,dial);el.setPointerCapture(e.pointerId);
+ });
+ el.addEventListener('pointermove',e=>moveWind(e.pointerId,e.clientX,e.clientY));
+ el.addEventListener('pointerup',e=>{if(windGrab?.id===e.pointerId)finishWind(true);});
+ for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,e=>{if(windGrab?.id===e.pointerId)finishWind(false);});
+ el.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||windGrab)return;
+  e.preventDefault();const p=e.changedTouches[0];beginWind('t'+p.identifier,p.clientX,p.clientY,el,dial);
+ },{passive:false});
+ el.addEventListener('touchmove',e=>{for(const p of e.changedTouches){if(windGrab?.id==='t'+p.identifier){e.preventDefault();moveWind('t'+p.identifier,p.clientX,p.clientY);break;}}},{passive:false});
+ for(const type of ['touchend','touchcancel'])el.addEventListener(type,e=>{for(const p of e.changedTouches){if(windGrab?.id==='t'+p.identifier){e.preventDefault();finishWind(type==='touchend');break;}}},{passive:false});
+ el.addEventListener('contextmenu',e=>e.preventDefault());
+ el.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!windHint.hidden){e.preventDefault();e.stopPropagation();hideWindHint();windButton.focus();return;}
+  const step=['ArrowLeft','ArrowDown'].includes(e.key)?-5:['ArrowRight','ArrowUp'].includes(e.key)?5:0;
+  if(!step)return;e.preventDefault();sim=true;simWind=normAngle(simWind+step);$('sf-hide-wind').hidden=false;paint(true);
+ });
+}
+wireWind(windButton,false);wireWind(windDial,true);
+windButton.onclick=()=>{if(Date.now()<skipWindClick)return;if(windHint.hidden)showWindHint();else hideWindHint();};
+$('sf-hide-wind').onclick=()=>{sim=false;hideWindHint();paint(true);windButton.focus();};
 function openPrefs() {H.closeMenus();$('sf-auto').checked=prefs.auto;$('sf-radius').value=prefs.radius;$('sf-prefs-msg').textContent='';$('sf-prefs-dialog').showModal();}
 $('sf-nav-prefs').onclick=openPrefs;
 $('sf-settings-prefs')?.addEventListener('click',openPrefs);

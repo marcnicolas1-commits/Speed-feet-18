@@ -167,3 +167,48 @@
 .sf-start-face .sf-start-point.sf-pointed{background:#123b2d;border-color:#6ce3a2;color:#deffea}
 .sf-start-face .sf-start-diagram{height:clamp(74px,20vw,108px)}
 .sf-approach b{font-size:clamp(25px,7vw,37px)}
+
+/* Bêta 10 : cadran compact et schéma de ligne à l'échelle verticale. */
+#navigationPage{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#sf-mini-open{width:44px;padding:0;justify-content:center}
+.sf-layout-grip{display:grid;place-items:center;min-height:44px;max-height:44px;background:transparent;margin:-8px 0 -7px}
+.sf-grip-line{width:42px;height:5px;border-radius:20px;background:#819ab0;pointer-events:none}
+#navigationPage.sf-grip-dragging #sf-mini-shell{height:var(--sf-grip-size)}
+#navigationPage.sf-grip-dragging .navTopMetrics .navSpeedHero,#navigationPage.sf-grip-dragging .navTopMetrics .sf-heading{min-height:calc(80px + 23px * var(--sf-grip-mix))}
+#navigationPage.sf-grip-dragging .navTopMetrics .navSpeedHero strong{font-size:clamp(29px,calc(8.5vw + 3.5vw * var(--sf-grip-mix)),70px)}
+#navigationPage.sf-grip-dragging .navTopMetrics .sf-heading strong{font-size:clamp(29px,calc(8.5vw + 1.5vw * var(--sf-grip-mix)),62px)}
+.sf-map-speed{display:grid;justify-items:center;gap:3px;background:#091e2fee;border:1px solid #6d8ca6;border-radius:10px;padding:6px 12px;color:#f1f8ff;box-shadow:0 2px 8px #0006;white-space:nowrap;pointer-events:none!important}
+.sf-map-speed small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#b5d1e4;font-weight:750}
+#sf-map-dialog .sf-map-speed #sf-map-top{font-size:clamp(22px,6.6vw,36px);padding:0;line-height:1;background:none;border:0;box-shadow:none}
+#sf-map-time{font-size:11px;color:#bbd7e9;font-variant-numeric:tabular-nums;padding-top:1px}
+#sf-map-orient{align-self:start;min-width:80px;text-align:center}
+.sf-map-cursor[hidden]{display:none!important}
+.sf-map-cursor{width:31px;height:31px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;display:grid;place-items:center;border-radius:50%;background:#139bd6e6;border:2px solid #fff;pointer-events:none;box-shadow:0 1px 5px #0009}
+.sf-map-cursor svg{width:19px;height:19px;fill:#fff}
+.sf-cursor-no-heading svg{visibility:hidden}
+#sf-map-dialog .sf-wind-indicator,#sf-map-dialog .sf-wind-dial{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sf-wind-flow{stroke-dasharray:6 5}
+.sf-wind-set .sf-wind-flow{animation:sf-wind-particles 1.05s linear infinite}
+.sf-wind-tip{opacity:.8}
+@keyframes sf-wind-particles{to{stroke-dashoffset:-22}}
+@media(prefers-reduced-motion:reduce){.sf-wind-set .sf-wind-flow{animation:none}}
+#sf-map-dialog .sf-wind-hint{top:50%;right:calc(max(10px,env(safe-area-inset-right)) + 63px);transform:translateY(-50%);justify-items:center;font-size:12px;padding:8px;max-width:122px}
+#sf-map-dialog .sf-wind-dial{position:relative;width:99px;height:99px;border-radius:50%;background:#0b283b}
+.sf-wind-dial span{position:absolute;font-size:10px;font-weight:800;pointer-events:none}
+.sf-wind-dial span:nth-child(1){top:4px;left:45px}
+.sf-wind-dial span:nth-child(2){right:5px;top:43px}
+.sf-wind-dial span:nth-child(3){bottom:4px;left:45px}
+.sf-wind-dial span:nth-child(4){left:5px;top:43px}
+.sf-wind-dial svg{width:49px;height:49px;transform:rotate(var(--sf-wind-from,0deg));fill:none;stroke:#abfae2;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.sf-start-graphic{position:relative;grid-column:1/-1;grid-row:2;height:clamp(135px,39vw,220px);width:100%;isolation:isolate}
+.sf-start-graphic>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.sf-start-geometry{z-index:0}.sf-start-track{z-index:2}
+.sf-start-face .sf-start-graphic .sf-start-point{position:absolute;z-index:1;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;margin:0;background:#0b1c2b;border:1px solid #53697c;color:#ff8792;border-radius:12px}
+.sf-start-face .sf-start-graphic .sf-start-point[data-act=pin]{left:14.5%}
+.sf-start-face .sf-start-graphic .sf-start-point[data-act=committee]{left:85.5%}
+.sf-start-face .sf-start-graphic .sf-start-point.sf-pointed{color:#7aefae}
+.sf-start-graphic .sf-start-point svg{width:24px;height:24px}
+.sf-start-scale{fill:#8fa4b6;font-size:10px;font-weight:650}
+.sf-start-scale path{stroke:#5a7185;stroke-width:1;vector-effect:non-scaling-stroke}
+.sf-start-geometry .sf-start-line{stroke-width:1.75;vector-effect:non-scaling-stroke}
+.sf-start-ray{fill:none;stroke:#9bdcff;stroke-width:1.5;stroke-dasharray:5 4;opacity:.75;vector-effect:non-scaling-stroke}

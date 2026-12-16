@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const C=require('../regatta-core.js');
+const src=fs.readFileSync(require.resolve('../regatta.js'),'utf8');
+const sandbox={C};vm.runInNewContext(src.slice(src.indexOf('function startEndButton'),src.indexOf('function crossingPanel'))+'globalThis.draw=startDiagram;',sandbox);
+const origin={latitude:48.334,longitude:-4.47};
+const ends={committee:origin,pin:C.position(origin,200,0)};
+const draw=(x,y,h,speed)=>{const p={...C.position(origin,x,y),accuracy:4,heading:h};return sandbox.draw({ends},p,C.predictCrossing(ends.committee,ends.pin,p,speed,h));};
+const valid=draw(100,-30,0,5),outside=draw(213,-30,0,5),stopped=draw(140,-90,null,0);
+assert.match(valid,/sf-start-ray/);assert.match(valid,/class="sf-aim"/);
+assert.match(outside,/sf-start-ray/);assert.doesNotMatch(outside,/class="sf-aim"/);
+assert.doesNotMatch(stopped,/sf-start-ray/);assert.doesNotMatch(stopped,/class="sf-boat" transform/);
+assert.match(valid,/data-act="pin" aria-label="Repointer Bouée".*data-act="committee" aria-label="Repointer Comité"/);
+assert.doesNotMatch(sandbox.draw({ends:{}},null,null),/sf-pointed/);
+console.log('Pass: true line scale, icons in order, forward ray and valid-intersection dot');
