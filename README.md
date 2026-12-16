@@ -1,4 +1,4 @@
-# SpeedFeet Analyzer · Bêta régate 3
+# SpeedFeet Analyzer · Bêta régate 4
 
 Branche de test séparée. Ne pas déployer cette branche sur la production stable.
 
@@ -12,6 +12,8 @@ Branche de test séparée. Ne pas déployer cette branche sur la production stab
 - La version bêta utilise un autre site ; aucune migration automatique de l’historique de production. Les parcours personnalisés restent locaux à cet appareil.
 
 - Après une course, **Marqueur → Finir cette manche** archive la manche dans la sortie et revient au pré-départ sans quitter le mode Régate. Ligne et parcours restent visibles ; un nouveau tap sur Comité ou Bouée repointe seulement cette extrémité.
+
+- Pointe ou repointe les extrémités directement dans le dessin. **Pour couper la ligne** projette le cap et la vitesse GPS sur le segment, pas sur ses prolongements. Le GO reste indicatif : uniquement à l’heure ou jusqu’à 3 s après le top estimé, et masqué si le GPS, l’angle ou la marge aux extrémités sont insuffisants.
 
 ## Vérifications
 `node tests/regatta-core.cjs` (géométrie, chrono, qualité du GPS, validation des parcours). `node tests/regatta-audio.cjs` (cadence, synthèse et dédoublonnage des signaux).

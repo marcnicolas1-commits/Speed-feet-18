@@ -1,7 +1,7 @@
 (() => {
     "use strict";
 
-    const APP_VERSION = "3.4.0-beta.3";
+    const APP_VERSION = "3.4.0-beta.4";
 
     const sfStorageKey = key => window.SpeedFeetDemo ? "demo_" + key : key;
     const STORAGE_KEYS = {

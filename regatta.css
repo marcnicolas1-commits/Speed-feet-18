@@ -53,3 +53,22 @@
 .sf-side-explain{margin:0;color:#b8d5ef;font-size:12px;line-height:1.35}
 
 #sf-finish-row[hidden]{display:none!important}
+
+.sf-start-sketch{width:100%;height:auto;display:block;background:#10293e;border:1px solid var(--sf-border);border-radius:11px}
+.sf-start-unset{stroke:#83a1b7;stroke-dasharray:6 5}
+.sf-aim{fill:#8cddff}
+.sf-end-tap{cursor:pointer;touch-action:manipulation;outline:none}
+.sf-end-tap rect{stroke:#6488a1;fill:#123149;stroke-width:1}
+.sf-end-tap.is-set rect{fill:#18414a;stroke:#77b7a9}
+.sf-end-tap circle{fill:#ffca7e;stroke:#152c40;stroke-width:2}
+.sf-end-tap text{font:800 13px system-ui,sans-serif;fill:#f1f8ff}
+.sf-end-tap .sf-end-hit{fill:transparent;stroke:none}
+.sf-end-tap:focus-visible rect:first-child{stroke:#ffd27c;stroke-width:3}
+.sf-approach{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.sf-approach>div{display:grid;gap:3px;background:#12283b;border:1px solid var(--sf-border);border-radius:10px;padding:7px 8px}
+.sf-approach small,.sf-go small{font-size:11px;color:#b9daf1}
+.sf-approach b{font-size:clamp(18px,5vw,25px);font-variant-numeric:tabular-nums}
+.sf-go{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 8px;border-radius:10px;background:#16314a;border:1px solid #446887}
+.sf-go strong{font-size:14px}.sf-go small{text-align:right}
+.sf-go-now{background:#145238;border-color:#78e1ac;color:#f6fff9}
+.sf-go-now strong{font-size:17px}

@@ -44,7 +44,7 @@ let courses=[];
 try{courses=JSON.parse(localStorage.getItem(KEY)||'[]').map(C.cleanCourse).filter(Boolean);}catch{}
 if(demo&&courses.length===0)courses=[{id:'demo-1',name:'Parcours démo 1',points:[[140,220],[280,130],[170,-30]].map((p,i)=>({...C.position(demo.base,...p),name:'Bouée '+(i+1)}))},{id:'demo-2',name:'Parcours démo 2',points:[[10,190],[-100,100],[120,-25]].map((p,i)=>({...C.position(demo.base,...p),name:'Bouée '+(i+1)}))}];
 let draft=null,zoom=1,sim=false,simWind=270,voice=null,voiceWanted=false,voiceStatus='',voiceSnapshot=null,lastKey='',lastMapKey='',editTransform=null,uiMessage='',msgUntil=0,undo=null,lastNavId=null;
-let photo=null,photoOn=false,photoFit=false,photoError='',audioHint='';
+let photo=null,photoOn=false,photoFit=false,photoError='',audioHint='',touchUntil=0;
 const nav=()=>H.active;
 function state(make=false){const n=nav();if(!n)return null;if(!n.regatta&&make)n.regatta={mode:'balade',phase:'ready',ends:{},side:null,duration:300,startAt:null,course:null,leg:0,events:[],roundNumber:1,rounds:[]};return n.regatta||null;}
 const phase=s=>s?.mode==='regate'?(s.phase==='race'?'race':'pre'):'balade';
@@ -99,19 +99,34 @@ function countdownTick(s){
  audio.tick(s.startAt,Date.now(),!document.hidden);
  if(C.left(s.startAt)===0){s.phase='race';stopVoice();event('start',{startAt:s.startAt});H.checkpoint();lastKey='';}
 }
-function lineSVG(s,p){
- const a=s.ends.committee,b=s.ends.pin;
- if(!a||!b)return '<div class="sf-blank">Pointe le Comité et la Bouée pour dessiner la ligne.</div>';
- const f=C.line(a,b,p),length=C.range(a,b).meters;
- const along=f?.along??length/2,across=f?.across??0;
- const scale=Math.min(244/Math.max(20,length,1.08*Math.abs(along),1.08*Math.abs(along-length)),75/Math.max(22,Math.abs(across)*1.12));
- const x0=165-length*scale/2,x1=165+length*scale/2,y0=96;
- const bx=Math.min(319,Math.max(12,x0+along*scale)),by=Math.max(15,Math.min(177,y0+across*scale));
- const step=[10,20,40,80,150,300].find(v=>v*scale>=25)||300;
- const bands=[-step,step,-step*2,step*2].filter(v=>y0+v*scale>13&&y0+v*scale<182).map(v=>'<path d="M22 '+(y0+v*scale)+'H310" class="sf-gridline"/><text x="24" y="'+(y0+v*scale-4)+'">'+Math.abs(v)+' m</text>').join('');
- const relative=C.offset(a,b),delta=Number.isFinite(p?.heading)?p.heading*Math.PI/180-Math.atan2(relative.x,relative.y):0;
- const rotation=Math.atan2(Math.cos(delta),Math.sin(delta))*180/Math.PI;
- return '<svg class="sf-line" viewBox="0 0 330 188" role="img" aria-label="Ligne virtuelle et position GPS du bateau">'+bands+'<path class="sf-start-line" d="M'+x0+' '+y0+'H'+x1+'"/><rect class="sf-end" x="'+(x0-4)+'" y="'+(y0-4)+'" width="8" height="8" rx="1"/><circle class="sf-end" cx="'+x1+'" cy="'+y0+'" r="4.5"/><text x="'+Math.min(136,x0)+'" y="85" text-anchor="middle">Comité</text><text x="'+Math.max(194,x1)+'" y="85" text-anchor="middle">Bouée</text>'+(f?'<path class="sf-offset" d="M'+bx+' '+y0+'V'+by+'"/><circle class="sf-halo" cx="'+bx+'" cy="'+by+'" r="12"/><path class="sf-boat" transform="translate('+bx+' '+by+') rotate('+rotation+')" d="M0 -9L-6 7L0 4L6 7Z"/>':'')+'</svg>';
+function startDiagram(s,p,projection){
+ const a=s.ends.committee,b=s.ends.pin,f=C.line(a,b,p);
+ const x0=57,x1=273,y0=68;
+ const lineStyle=a&&b?'sf-start-line':'sf-start-line sf-start-unset';
+ const end=(key,x,label,set)=>'<g class="sf-end-tap'+(set?' is-set':'')+'" role="button" tabindex="0" data-act="'+key+'" aria-label="'+(set?'Repointer ':'Pointer ')+label+'"><rect x="'+(x-51)+'" y="12" width="102" height="51" rx="9"/><text x="'+x+'" y="36" text-anchor="middle">'+label+(set?' ✓':'')+'</text><circle cx="'+x+'" cy="'+y0+'" r="7"/><rect class="sf-end-hit" x="'+(x-51)+'" y="8" width="102" height="76" rx="9"/></g>';
+ let boat='';
+ if(f){
+  const at=x0+(x1-x0)*f.along/f.length,x=Math.min(315,Math.max(15,at)),y=y0+Math.sign(f.across)*Math.min(49,16+Math.log1p(Math.abs(f.across))*8);
+  const rel=C.offset(a,b),d=Number.isFinite(p.heading)?p.heading*Math.PI/180-Math.atan2(rel.x,rel.y):0;
+  const rotation=Math.atan2(Math.cos(d),Math.sin(d))*180/Math.PI;
+  const aim=projection?.status==='crossing'?x0+(x1-x0)*projection.target/f.length:null;
+  if(aim!=null)boat+='<path class="sf-offset" d="M'+x+' '+y+'L'+aim+' '+y0+'"/><circle class="sf-aim" cx="'+aim+'" cy="'+y0+'" r="3.5"/>';
+  boat+='<circle class="sf-halo" cx="'+x+'" cy="'+y+'" r="10"/><path class="sf-boat" transform="translate('+x+' '+y+') rotate('+rotation+')" d="M0 -8L-5 6L0 3L5 6Z"/>';
+ }
+ return '<svg class="sf-start-sketch" viewBox="0 0 330 126" role="group" aria-label="Ligne de départ, schéma non à l’échelle"><path class="'+lineStyle+'" d="M'+x0+' '+y0+'H'+x1+'"/>'+boat+end('committee',x0,'Comité',a)+end('pin',x1,'Bouée',b)+'</svg>';
+}
+function crossingPanel(proj,remaining){
+ const d=proj?.status!=='missing'&&Number.isFinite(proj?.distance)?met(proj.distance):'—';
+ const cross=proj?.status==='crossing';
+ const explanation=(!proj||proj.status==='missing')?'Pointe les deux extrémités et attends le GPS.':proj.status==='no-course'?'Il faut avancer pour estimer la route.':proj.status==='parallel'?'Ta route longe la ligne.':proj.status==='away'?'Ta route ne va pas vers la ligne.':proj.status==='outside'?'Ta route passe en dehors des deux extrémités.':met(proj.travel)+' à parcourir sur ta route actuelle.';
+ let status='';const timing=C.startTiming(proj,remaining);
+ if(timing){const n=Math.max(1,Math.round(Math.abs(timing.spare)));
+  if(timing.status==='go')status='<div class="sf-go sf-go-now"><strong>GO estimé</strong><small>Garde ce cap et cette vitesse</small></div>';
+  if(timing.status==='early')status='<div class="sf-go"><strong>≈ '+n+' s avant le top</strong><small>À ce cap et à cette vitesse</small></div>';
+  if(timing.status==='late')status='<div class="sf-go"><strong>≈ '+n+' s après le top</strong><small>À ce cap et à cette vitesse</small></div>';
+  if(timing.status==='uncertain')status='<div class="sf-go"><strong>Pas de GO fiable</strong><small>'+(proj.nearEnd?'Passage trop près d’une extrémité':'Précision GPS insuffisante pour le top')+'</small></div>';
+ }
+ return '<div class="sf-approach"><div><small>Distance à la ligne</small><b>'+d+'</b></div><div><small>Pour couper la ligne</small><b>'+(cross?'≈ '+timeText(Math.max(1,Math.round(proj.seconds))):'—')+'</b></div></div><p class="sf-sub">'+explanation+'</p>'+status;
 }
 function nextSummary(s,p){
  const points=s?.course?.points??[];const point=points[s?.leg??0];const r=C.range(p,point);
@@ -146,14 +161,11 @@ function mapPiece(s,full=false,editing=false){
 function renderPanel(s,m,p){
  if(m==='balade'){return '<div class="sf-title"><b>Balade</b><span>'+ (demo?'GPS SIMULÉ':'GPS')+'</span></div>'+mapPiece(s)+'<p class="sf-sub">Passe en régate depuis le menu ☰ quand tu arrives sur zone.</p>';}
  if(m==='race')return '<div class="sf-title"><b>En course · M'+(s.roundNumber||1)+'</b><span>'+esc(s.course?.name||'Sans parcours')+'</span></div>'+mapPiece(s)+nextSummary(s,p);
- const f=C.line(s.ends.committee,s.ends.pin,p);
+ const nav=H.active,projection=C.predictCrossing(s.ends.committee,s.ends.pin,p,nav?.currentSpeedKn,p?.heading);
  const tick=C.left(s.startAt),running=s.phase==='countdown';
- let dist='—',side=s.ends.committee&&s.ends.pin?'GPS en attente':'Distance à la ligne';
- if(f){dist=met(Math.abs(f.across));side=f.along<0||f.along>f.length?'Prolongement de la ligne':'Distance à la ligne';if(Math.abs(f.across)<p.accuracy)side+=' · GPS ±'+Math.round(p.accuracy)+' m';}
- return '<div class="sf-title"><b>Pré-départ · M'+(s.roundNumber||1)+'</b><span>'+ (s.ends.committee&&s.ends.pin?'Ligne pointée':'Préparer la ligne')+'</span></div>'+
- '<div class="sf-timer">'+timeText(running?tick:s.duration)+'</div>'+lineSVG(s,p)+
- '<div class="sf-distance"><b>'+dist+'</b><span>'+esc(side)+'</span></div>'+
- '<div class="sf-row sf-end-buttons"><button data-act="committee" class="'+(s.ends.committee?'sf-pointed':'')+'" type="button">⚑ Comité'+(s.ends.committee?' ✓':'')+'</button><button data-act="pin" class="'+(s.ends.pin?'sf-pointed':'')+'" type="button">● Bouée'+(s.ends.pin?' ✓':'')+'</button></div>'+
+ return '<div class="sf-title"><b>Pré-départ · M'+(s.roundNumber||1)+'</b><span>'+ (s.ends.committee&&s.ends.pin?'Ligne pointée':'Touche Comité et Bouée')+'</span></div>'+
+ '<div class="sf-timer">'+timeText(running?tick:s.duration)+'</div>'+startDiagram(s,p,projection)+
+ crossingPanel(projection,running?Math.max(0,(s.startAt-Date.now())/1000):null)+
  '<div class="sf-row sf-start-actions">'+(running?'<button data-act="sync" class="sf-primary" type="button">Recaler</button><button data-act="reset" type="button">Arrêter</button>':'<label class="sf-sr" for="sf-duration">Durée du chrono</label><select id="sf-duration"><option value="300"'+(s.duration===300?' selected':'')+'>5 min</option><option value="240"'+(s.duration===240?' selected':'')+'>4 min</option><option value="180"'+(s.duration===180?' selected':'')+'>3 min</option><option value="120"'+(s.duration===120?' selected':'')+'>2 min</option><option value="60"'+(s.duration===60?' selected':'')+'>1 min</option></select><button data-act="start" class="sf-primary" type="button">Lancer le chrono</button>')+'</div>'+
  '<div class="sf-row sf-secondary">'+(audio.supported?'<button data-act="audio" type="button">Tester le son</button>':'')+(undo?'<button data-act="undo" type="button">Annuler le pointage</button>':'')+
  (('SpeechRecognition'in window||'webkitSpeechRecognition'in window)&&!demo?'<button data-act="voice" type="button">'+(voiceWanted?'Couper le micro':'Micro (essai)')+'</button>':'')+
@@ -166,7 +178,7 @@ function paint(force=false){
  countdownTick(s);const m=phase(s);
  $('navigationPage').dataset.sfPhase=m;$('sf-mode').textContent=m==='balade'?'Passer en mode régate':'Revenir en balade';
  const key=JSON.stringify([n.id,m,p?.timestamp,s?.phase,s?.startAt,C.left(s?.startAt,now),s?.course?.id,s?.leg,audioHint,voiceStatus,msgUntil>now?uiMessage:'']);
- if((force||key!==lastKey)&& !panel.contains(document.activeElement.closest('select, input'))){const focused=panel.contains(document.activeElement)?document.activeElement.dataset.act:null;
+ if((force||key!==lastKey)&&Date.now()>touchUntil&&!panel.contains(document.activeElement?.closest('select, input'))){const focused=panel.contains(document.activeElement)?document.activeElement.dataset.act:null;
    panel.innerHTML=renderPanel(s,m,p)+(msgUntil>now?'<div class="sf-msg" role="status">'+esc(uiMessage)+'</div>':'')+(demo?'<button data-act="demo" class="sf-demo-btn" type="button">DÉMO · Position suivante ('+demo.index+'/10)</button>':'');
    if(focused)panel.querySelector('[data-act="'+focused+'"]')?.focus({preventScroll:true});
    lastKey=key;
@@ -185,7 +197,11 @@ function paint(force=false){
  }
 }
 panel.addEventListener('change',e=>{if(e.target.id==='sf-duration'){const s=state();if(s)s.duration=Number(e.target.value);H.checkpoint();}});
-panel.addEventListener('click',e=>{const act=e.target.closest('button')?.dataset.act;const s=state();
+panel.addEventListener('pointerdown',e=>{if(e.target.closest('[data-act]'))touchUntil=Date.now()+1400;});
+panel.addEventListener('pointercancel',()=>{touchUntil=0;});
+panel.addEventListener('pointerup',()=>{touchUntil=Math.min(touchUntil,Date.now()+100);});
+panel.addEventListener('keydown',e=>{const target=e.target.closest('g[data-act]');if(target&&(e.key==='Enter'||e.key===' ')){e.preventDefault();target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
+panel.addEventListener('click',e=>{const act=e.target.closest('[data-act]')?.dataset.act;touchUntil=0;const s=state();
  if(act==='demo'){demo.next();lastKey='';paint(true);}
  if(!s)return;
  if(act==='committee'||act==='pin')pointEnd(act);
