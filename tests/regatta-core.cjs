@@ -14,3 +14,11 @@ assert.equal(c.fix({...p,accuracy:4,timestamp:new Date(now).toISOString()},now),
 assert.equal(c.fix({...p,accuracy:25,timestamp:new Date(now).toISOString()},now),false);
 assert.equal(c.cleanCourse({name:'X',points:[{latitude:99,longitude:0}]}),null);
 console.log('Pass: géométrie, précision GPS, chrono, validation');
+
+const round={mode:'regate',phase:'race',startAt:1000,ends:{committee:a,pin:b},course:{id:'r',name:'R',points:[p]},leg:1};
+assert.equal(c.finishRound(round,'2026-12-16T11:31:00Z').number,1);
+assert.equal(round.phase,'ready');assert.equal(round.roundNumber,2);assert.equal(round.startAt,null);
+assert.equal(round.leg,0);assert.equal(round.course.id,'r');assert.equal(round.ends.committee,a);
+round.ends.committee=b;assert.deepEqual(round.rounds[0].ends.committee,a);
+assert.equal(c.finishRound(round),null);
+console.log('Pass: fin de manche, conservation de la sortie et de la ligne, archive indépendante des repointages');

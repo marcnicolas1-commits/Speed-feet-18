@@ -1,4 +1,4 @@
-# SpeedFeet Analyzer · Bêta régate 2
+# SpeedFeet Analyzer · Bêta régate 3
 
 Branche de test séparée. Ne pas déployer cette branche sur la production stable.
 
@@ -10,6 +10,8 @@ Branche de test séparée. Ne pas déployer cette branche sur la production stab
 - **Micro (essai)** est une option dépendante du navigateur, uniquement en pré-départ au premier plan. La reconnaissance peut utiliser le service vocal du navigateur. Les deux commandes restreintes « SpeedFeet, pointe comité/bouée » sont expérimentales. Les boutons restent la méthode principale. Aucun modèle GPT ni aucune clé API n’est intégré à cette bêta.
 - **Essayer avec un GPS simulé** démarre une instance de démonstration isolée ; les sorties et parcours de démo sont distincts des données réelles de la bêta.
 - La version bêta utilise un autre site ; aucune migration automatique de l’historique de production. Les parcours personnalisés restent locaux à cet appareil.
+
+- Après une course, **Marqueur → Finir cette manche** archive la manche dans la sortie et revient au pré-départ sans quitter le mode Régate. Ligne et parcours restent visibles ; un nouveau tap sur Comité ou Bouée repointe seulement cette extrémité.
 
 ## Vérifications
 `node tests/regatta-core.cjs` (géométrie, chrono, qualité du GPS, validation des parcours). `node tests/regatta-audio.cjs` (cadence, synthèse et dédoublonnage des signaux).

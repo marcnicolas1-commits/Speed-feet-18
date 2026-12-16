@@ -12,5 +12,14 @@ const left=(end,now=Date.now())=>Number.isFinite(end)?Math.max(0,Math.ceil((end-
 function nearestMinute(end,now=Date.now()){const seconds=left(end,now);return seconds===null||seconds<=0?null:now+60000*Math.max(1,Math.round(seconds/60));}
 function fix(p,now=Date.now(),limit=15){if(!ok(p)||!Number.isFinite(p.accuracy)||p.accuracy<0||p.accuracy>limit)return false;const time=Date.parse(p.timestamp);return Number.isFinite(time)&&now-time>=-1000&&now-time<=5000;}
 function cleanCourse(x){if(!x||!Array.isArray(x.points)||!x.points.length||x.points.length>40)return null;const name=String(x.name??'').trim().slice(0,50);if(!name||!x.points.every(ok))return null;return {id:String(x.id??'').slice(0,90),name,points:x.points.map((y,i)=>({latitude:y.latitude,longitude:y.longitude,name:String(y.name||('Bouée '+(i+1))).trim().slice(0,35)}))};}
-return {ok,offset,position,line,range,angle,left,nearestMinute,fix,cleanCourse};
+function finishRound(r, at=new Date().toISOString()){
+ if(!r||r.mode!=='regate'||r.phase!=='race')return null;
+ const n=Number.isInteger(r.roundNumber)&&r.roundNumber>0?r.roundNumber:1;
+ const round={number:n,startedAt:Number.isFinite(r.startAt)?new Date(r.startAt).toISOString():null,endedAt:at,
+   course:r.course?cleanCourse(r.course):null,ends:JSON.parse(JSON.stringify(r.ends||{})),marksPassed:Number.isInteger(r.leg)?r.leg:0};
+ (r.rounds??=[]).push(round);
+ r.roundNumber=n+1;r.phase='ready';r.startAt=null;r.leg=0;
+ return round;
+}
+return {ok,offset,position,line,range,angle,left,nearestMinute,fix,cleanCourse,finishRound};
 });

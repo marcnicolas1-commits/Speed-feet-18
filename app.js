@@ -1,7 +1,7 @@
 (() => {
     "use strict";
 
-    const APP_VERSION = "3.4.0-beta.2";
+    const APP_VERSION = "3.4.0-beta.3";
 
     const sfStorageKey = key => window.SpeedFeetDemo ? "demo_" + key : key;
     const STORAGE_KEYS = {
@@ -2266,6 +2266,7 @@
         "gybe": "Empannage",
         "spi-hoist": "Envoi de spi",
         "spi-drop": "Affalage du spi",
+        "race-finish": "Fin de manche",
         "other": "Autre"
     };
 

@@ -51,3 +51,5 @@
 .sf-aerial .leaflet-control-attribution{font-size:10px}
 .sf-map-tools{flex-wrap:wrap}
 .sf-side-explain{margin:0;color:#b8d5ef;font-size:12px;line-height:1.35}
+
+#sf-finish-row[hidden]{display:none!important}

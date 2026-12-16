@@ -34,6 +34,7 @@ overlays.innerHTML=`
  </section><div id="sf-course-msg" class="sf-msg" role="status"></div>
 </dialog>
 <dialog id="sf-marker-dialog" class="sf-dialog"><header><b>Marqueur</b><button id="sf-close-marker" type="button" aria-label="Fermer">×</button></header>
+ <div id="sf-finish-row" class="sf-row" hidden><button id="sf-finish-round" class="sf-primary" type="button">Finir cette manche</button></div>
  <div class="sf-row"><button id="sf-normal-marker" type="button">Autres marqueurs</button></div>
  <label>Nouvelle force, facultatif (nd) <input id="sf-wind-force" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="Sans chiffre"></label>
  <div class="sf-row"><button id="sf-wind-up" type="button">Vent monté</button><button id="sf-wind-down" type="button">Vent baissé</button></div><div id="sf-wind-msg" role="status"></div>
@@ -45,7 +46,7 @@ if(demo&&courses.length===0)courses=[{id:'demo-1',name:'Parcours démo 1',points
 let draft=null,zoom=1,sim=false,simWind=270,voice=null,voiceWanted=false,voiceStatus='',voiceSnapshot=null,lastKey='',lastMapKey='',editTransform=null,uiMessage='',msgUntil=0,undo=null,lastNavId=null;
 let photo=null,photoOn=false,photoFit=false,photoError='',audioHint='';
 const nav=()=>H.active;
-function state(make=false){const n=nav();if(!n)return null;if(!n.regatta&&make)n.regatta={mode:'balade',phase:'ready',ends:{},side:null,duration:300,startAt:null,course:null,leg:0,events:[]};return n.regatta||null;}
+function state(make=false){const n=nav();if(!n)return null;if(!n.regatta&&make)n.regatta={mode:'balade',phase:'ready',ends:{},side:null,duration:300,startAt:null,course:null,leg:0,events:[],roundNumber:1,rounds:[]};return n.regatta||null;}
 const phase=s=>s?.mode==='regate'?(s.phase==='race'?'race':'pre'):'balade';
 function event(type, extra={}){const s=state(true);if(!s)return;s.events??=[];s.events.push({type,at:new Date().toISOString(),...extra});}
 function save(){H.checkpoint();lastKey='';lastMapKey='';paint(true);}
@@ -83,6 +84,16 @@ function armStartAudio(){
 function start(){const s=state();if(phase(s)!=='pre')return;armStartAudio();s.startAt=Date.now()+s.duration*1000;s.phase='countdown';audio.reset();event('timer-start',{startAt:s.startAt,duration:s.duration});save();}
 function sync(){const s=state(),next=C.nearestMinute(s?.startAt);if(s?.phase!=='countdown'||!next)return;armStartAudio();s.startAt=next;audio.reset();event('timer-sync',{startAt:next});save();note('Recalé à '+timeText(C.left(next)));}
 function markNext(){const {s,points}=routeState();if(!s||s.leg>=points.length)return;event('waypoint',{index:s.leg,name:points[s.leg].name});s.leg++;save();}
+function finishRound(){
+ const s=state(),n=nav(),p=currentFix(25);
+ if(!n)return;
+ const round=C.finishRound(s);if(!round)return;
+ n.markers??=[];
+ n.markers.push({type:'race-finish',name:'Fin de manche '+round.number,timestamp:round.endedAt,position:p?pos(p):null});
+ audio.reset();stopVoice();undo=null;
+ event('race-finish',{round:round.number});$('sf-marker-dialog').close();save();
+ note('Manche '+round.number+' terminée. Tu peux repointer Comité et Bouée pour la suivante.');
+}
 function countdownTick(s){
  if(s?.mode!=='regate'||s.phase!=='countdown')return;
  audio.tick(s.startAt,Date.now(),!document.hidden);
@@ -134,12 +145,12 @@ function mapPiece(s,full=false,editing=false){
 }
 function renderPanel(s,m,p){
  if(m==='balade'){return '<div class="sf-title"><b>Balade</b><span>'+ (demo?'GPS SIMULÉ':'GPS')+'</span></div>'+mapPiece(s)+'<p class="sf-sub">Passe en régate depuis le menu ☰ quand tu arrives sur zone.</p>';}
- if(m==='race')return '<div class="sf-title"><b>En course</b><span>'+esc(s.course?.name||'Sans parcours')+'</span></div>'+mapPiece(s)+nextSummary(s,p);
+ if(m==='race')return '<div class="sf-title"><b>En course · M'+(s.roundNumber||1)+'</b><span>'+esc(s.course?.name||'Sans parcours')+'</span></div>'+mapPiece(s)+nextSummary(s,p);
  const f=C.line(s.ends.committee,s.ends.pin,p);
  const tick=C.left(s.startAt),running=s.phase==='countdown';
  let dist='—',side=s.ends.committee&&s.ends.pin?'GPS en attente':'Distance à la ligne';
  if(f){dist=met(Math.abs(f.across));side=f.along<0||f.along>f.length?'Prolongement de la ligne':'Distance à la ligne';if(Math.abs(f.across)<p.accuracy)side+=' · GPS ±'+Math.round(p.accuracy)+' m';}
- return '<div class="sf-title"><b>Pré-départ</b><span>'+ (s.ends.committee&&s.ends.pin?'Ligne pointée':'Préparer la ligne')+'</span></div>'+
+ return '<div class="sf-title"><b>Pré-départ · M'+(s.roundNumber||1)+'</b><span>'+ (s.ends.committee&&s.ends.pin?'Ligne pointée':'Préparer la ligne')+'</span></div>'+
  '<div class="sf-timer">'+timeText(running?tick:s.duration)+'</div>'+lineSVG(s,p)+
  '<div class="sf-distance"><b>'+dist+'</b><span>'+esc(side)+'</span></div>'+
  '<div class="sf-row sf-end-buttons"><button data-act="committee" class="'+(s.ends.committee?'sf-pointed':'')+'" type="button">⚑ Comité'+(s.ends.committee?' ✓':'')+'</button><button data-act="pin" class="'+(s.ends.pin?'sf-pointed':'')+'" type="button">● Bouée'+(s.ends.pin?' ✓':'')+'</button></div>'+
@@ -244,7 +255,8 @@ $('sf-save-course').onclick=()=>{const c=C.cleanCourse({id:globalThis.crypto?.ra
  if(!c){$('sf-course-msg').textContent='Donne un nom et ajoute au moins une bouée.';return;}
  try{localStorage.setItem(KEY,JSON.stringify([...courses,c]));courses.push(c);setRoute(c);}catch{$('sf-course-msg').textContent='Stockage indisponible : parcours non enregistré.';}
 };
-mark.onclick=()=>{$('sf-wind-force').value='';$('sf-wind-msg').textContent='';$('sf-marker-dialog').showModal();};
+mark.onclick=()=>{$('sf-finish-row').hidden=phase(state())!=='race';$('sf-wind-force').value='';$('sf-wind-msg').textContent='';$('sf-marker-dialog').showModal();};
+$('sf-finish-round').onclick=finishRound;
 $('sf-close-marker').onclick=()=>$('sf-marker-dialog').close();
 $('sf-normal-marker').onclick=()=>{$('sf-marker-dialog').close();H.openMarker();};
 function wind(dir){const f=$('sf-wind-force'),v=f.value===''?null:f.valueAsNumber;if(f.value!==''&&(!Number.isFinite(v)||v<0||v>100)){$('sf-wind-msg').textContent='Indique une force entre 0 et 100 nd, ou laisse vide.';return;}H.wind(dir,v);$('sf-marker-dialog').close();note('Observation de vent ajoutée au journal.');}
