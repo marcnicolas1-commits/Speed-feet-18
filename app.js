@@ -1,16 +1,17 @@
 (() => {
     "use strict";
 
-    const APP_VERSION = "3.3.2";
+    const APP_VERSION = "3.4.0-beta.1";
 
+    const sfStorageKey = key => window.SpeedFeetDemo ? "demo_" + key : key;
     const STORAGE_KEYS = {
-        settings: "speedfeet_settings",
-        preparation: "speedfeet_preparation",
-        currentNavigation: "speedfeet_current_navigation",
-        history: "speedfeet_history",
-        nextNavigationNotes: "speedfeet_next_navigation_notes",
-        checklistItems: "speedfeet_checklist_items",
-        boatTasks: "speedfeet_boat_tasks"
+        settings: sfStorageKey("speedfeet_settings"),
+        preparation: sfStorageKey("speedfeet_preparation"),
+        currentNavigation: sfStorageKey("speedfeet_current_navigation"),
+        history: sfStorageKey("speedfeet_history"),
+        nextNavigationNotes: sfStorageKey("speedfeet_next_navigation_notes"),
+        checklistItems: sfStorageKey("speedfeet_checklist_items"),
+        boatTasks: sfStorageKey("speedfeet_boat_tasks")
     };
 
     const DEFAULT_SETTINGS = {
@@ -198,11 +199,11 @@
         }
     }
 
-    const navigationStore = new NavigationStore();
+    const navigationStore = new NavigationStore(window.SpeedFeetDemo ? "speedfeet-demo-navigation-v1" : undefined);
     let storageReady = false;
     let finalizing = false;
     let finalizationFailed = false;
-    let achievementIds = loadJSON("speedfeet_achievements", []);
+    let achievementIds = loadJSON(sfStorageKey("speedfeet_achievements"), []);
 
     function storageMessage(message) {
         let banner = getElement("navigationStorageStatus");
@@ -1530,7 +1531,7 @@
                 ?.slice(-1)[0];
 
         if (
-            !windRecord ||
+            !windRecord || windRecord.direction == null ||
             !lastPoint ||
             lastPoint.speedKn === null ||
             lastPoint.heading === null
@@ -1584,8 +1585,8 @@
         const polar = state.settings?.polarData;
         const wind = navigation?.windRecords?.slice(-1)[0]?.speed ?? navigation?.preparation?.windAverage;
         const windDirection = navigation?.windRecords?.slice(-1)[0]?.direction ?? navigation?.preparation?.windDirection;
-        const heading = navigation?.currentHeading;
-        if (!Array.isArray(polar) || !polar.length || !Number.isFinite(Number(wind)) || !Number.isFinite(Number(windDirection)) || !Number.isFinite(Number(heading))) return null;
+        const heading = navigation?.track?.at(-1)?.heading;
+        if (!Array.isArray(polar) || !polar.length || ![wind, windDirection, heading].every(value => value != null && value !== "" && Number.isFinite(Number(value)))) return null;
         const twa = calculateSmallestAngle(Number(heading), Number(windDirection));
         let best = null;
         polar.forEach(row => {
@@ -1680,10 +1681,11 @@
         updateGPSIndicator(navigation.gpsStatus);
         const speed = Number(navigation.currentSpeedKn || 0);
         applyWindGaugeZones();
-        const target = getPolarTargetSpeed(navigation);
-        setText("navSpeed", speed.toFixed(1) + " nd");
-        setText("navHeading", Number.isFinite(navigation.currentHeading)
-            ? Math.round(navigation.currentHeading).toString().padStart(3, "0") + "°"
+        const target = navigation.gpsStatus === "active" && window.SpeedFeetRegattaCore?.fix(navigation.track?.at(-1), now.getTime(), 25) ? getPolarTargetSpeed(navigation) : null;
+        const freshFix = window.SpeedFeetRegattaCore?.fix(navigation.track?.at(-1), now.getTime(), 25) && navigation.gpsStatus === "active";
+        setText("navSpeed", freshFix ? speed.toFixed(1) + " nd" : "— nd");
+        setText("navHeading", freshFix && Number.isFinite(navigation.track?.at(-1)?.heading)
+            ? (Math.round(navigation.track.at(-1).heading) % 360).toString().padStart(3, "0") + "°"
             : "---°");
         setText("navTargetSpeed", Number.isFinite(target) ? target.toFixed(1) + " nd" : "— nd");
         const polarPercent = Number.isFinite(target) && target > 0 ? Math.round(speed / target * 100) : null;
@@ -2022,8 +2024,8 @@
             }
         }
         if (selected) return selected.record;
-        const preparedSpeed = Number(navigation?.preparation?.windAverage);
-        const preparedDirection = Number(navigation?.preparation?.windDirection);
+        const preparedSpeed = navigation?.preparation?.windAverage == null ? NaN : Number(navigation.preparation.windAverage);
+        const preparedDirection = navigation?.preparation?.windDirection == null ? NaN : Number(navigation.preparation.windDirection);
         if (Number.isFinite(preparedSpeed)) {
             return { speed: preparedSpeed, direction: Number.isFinite(preparedDirection) ? preparedDirection : null, source: "prévision" };
         }
@@ -2065,8 +2067,9 @@
             const averageHeading = circularAverageDegrees(points.map(point => point.heading));
             const midpoint = startMs + (endMs - startMs) / 2;
             const wind = latestWindBefore(navigation, midpoint);
-            const windSpeed = Number(wind?.speed);
-            const windDirection = Number(wind?.direction);
+            if (wind?.speed == null || wind?.direction == null) return;
+            const windSpeed = Number(wind.speed);
+            const windDirection = Number(wind.direction);
             const bin = getWindBin(windSpeed);
             if (!bin) return;
             const angle = normalizeAngleDifference(averageHeading, windDirection);
@@ -2634,7 +2637,7 @@
             !(hasActiveNavigation() && finalOnly.has(item.id)));
         if (!fresh.length) return;
         const ids = [...new Set([...achievementIds, ...fresh.map(item => item.id)])];
-        if (saveJSON("speedfeet_achievements", ids)) {
+        if (saveJSON(sfStorageKey("speedfeet_achievements"), ids)) {
             achievementIds = ids;
             if (hasActiveNavigation()) showToast(`${fresh.length} succès sauvegardé(s)`);
         }
@@ -2915,9 +2918,10 @@
     function polarTargetForPoint(navigation, point) {
         const polar = state.settings?.polarData;
         const wind = windAtTimestamp(navigation, point.timestamp);
-        const windSpeed = Number(wind?.speed);
-        const windDirection = Number(wind?.direction);
-        const heading = Number(point?.heading);
+        if ([wind?.speed, wind?.direction, point?.heading].some(value => value == null || value === "")) return null;
+        const windSpeed = Number(wind.speed);
+        const windDirection = Number(wind.direction);
+        const heading = Number(point.heading);
         if (!Array.isArray(polar) || !polar.length || ![windSpeed, windDirection, heading].every(Number.isFinite)) return null;
         const twa = calculateSmallestAngle(heading, windDirection);
         let best = null;
@@ -4362,7 +4366,7 @@
             [STORAGE_KEYS.settings]: importedSettings,
             [STORAGE_KEYS.boatTasks]: importedBoatTasks,
             [STORAGE_KEYS.preparation]: importedPreparation,
-            speedfeet_achievements: data.achievementIds || []
+            [sfStorageKey("speedfeet_achievements")]: data.achievementIds || []
         };
         const previous = {};
         try {
@@ -4754,4 +4758,24 @@ document
     } else {
         initializeApplication();
     }
+    window.SpeedFeetRegattaHost=Object.freeze({
+        get active() { return state.currentNavigation?.status === "running" ? state.currentNavigation : null; },
+        get visible() { return state.currentPage === "navigationPage"; },
+        checkpoint: persistNavigation,
+        closeMenus: closeAllModals,
+        openMarker: addMarker,
+        wind(change, speed) {
+            const nav=state.currentNavigation;
+            if(!nav) return;
+            nav.windChangeNotes ??= [];
+            const timestamp=new Date().toISOString();
+            nav.windChangeNotes.push({timestamp,change,speed, position:nav.track?.at(-1) || null});
+            if(Number.isFinite(speed)) {
+                const previous=nav.windRecords.at(-1)?.direction ?? nav.preparation?.windDirection;
+                const direction=previous == null || previous === "" || !Number.isFinite(Number(previous)) ? null : Number(previous);
+                nav.windRecords.push({timestamp,speed,direction,quality:"orange",source:"estimation manuelle"});
+            }
+            persistNavigation();
+        }
+    });
 })();

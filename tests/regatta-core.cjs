@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),c=require('../regatta-core.js');
+const a={latitude:48.3598,longitude:-4.4493},b=c.position(a,100,0),p=c.position(a,42,-38),l=c.line(a,b,p,-1),now=Date.now();
+assert.ok(Math.abs(l.length-100)<.1&&Math.abs(l.along-42)<.1&&Math.abs(l.across-38)<.1);
+assert.ok(c.line(a,b,c.position(a,40,20),-1).across<0);
+assert.ok(c.line(a,b,c.position(a,-20,-20),-1).along<0);
+assert.equal(c.line(a,c.position(a,1,1),p),null);
+assert.ok(Math.abs(c.range(a,b).bearing-90)<.01);
+assert.ok(c.range({latitude:0,longitude:179.999},{latitude:0,longitude:-179.999}).meters<250);
+assert.equal(c.angle(355,5),10);
+assert.equal(c.nearestMinute(now+243000,now),now+240000);
+assert.equal(c.left(now-1,now),0);
+assert.equal(c.fix({...p,accuracy:4,timestamp:new Date(now-6000).toISOString()},now),false);
+assert.equal(c.fix({...p,accuracy:4,timestamp:new Date(now).toISOString()},now),true);
+assert.equal(c.fix({...p,accuracy:25,timestamp:new Date(now).toISOString()},now),false);
+assert.equal(c.cleanCourse({name:'X',points:[{latitude:99,longitude:0}]}),null);
+console.log('Pass: géométrie, précision GPS, chrono, validation');

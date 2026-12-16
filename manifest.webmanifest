@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "SpeedFeet Analyzer V3",
-  "short_name": "SpeedFeet",
+  "name": "SpeedFeet Analyzer Bêta Régate",
+  "short_name": "SpeedFeet Bêta",
   "description": "Préparation, navigation et analyse personnalisée des performances du Speed Feet 18.",
   "lang": "fr-FR",
   "start_url": "./index.html",

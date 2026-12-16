@@ -1,52 +1,12 @@
-const CACHE = 'speedfeet-v3-3320';
-
-const CORE = [
-  './',
-  './index.html',
-  './styles.css?v=3320',
-  './navigation-store.js?v=3320',
-  './app.js?v=3320',
-  './manifest.webmanifest',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(CORE))
-      .then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys
-          .filter(key => key !== CACHE)
-          .map(key => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response && response.ok && event.request.url.startsWith(self.location.origin)) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches.match(event.request)
-          .then(response => response || caches.match('./index.html'))
-      )
-  );
+const CACHE='speedfeet-beta-regate-3401';
+const CORE=['./','./index.html','./styles.css?v=3401','./regatta.css?v=3401','./regatta-core.js?v=3401','./regatta-demo.js?v=3401','./regatta.js?v=3401','./navigation-store.js?v=3401','./app.js?v=3401','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const coreURLs=new Set(CORE.map(x=>new URL(x,self.registration.scope).href));
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(list=>Promise.all(list.filter(k=>k.startsWith('speedfeet-beta-regate-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{
+ if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;
+ if(e.request.mode==='navigate'){
+    e.respondWith(fetch(e.request).catch(()=>caches.open(CACHE).then(c=>c.match('./index.html'))));return;
+ }
+ if(coreURLs.has(e.request.url))e.respondWith(caches.open(CACHE).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)));
 });

@@ -1,0 +1,236 @@
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const C=window.SpeedFeetRegattaCore,H=window.SpeedFeetRegattaHost;
+if(!C||!H)return;
+const demo=window.SpeedFeetDemo,KEY=demo?'sf-beta-demo-courses-v1':'sf-beta-courses-v1';
+const panel=document.createElement('section'); panel.id='sf-race-panel'; panel.className='sf-panel';
+const heading=$('navHeading');const headingLabel=document.createElement('div');headingLabel.className='sf-heading';headingLabel.innerHTML='<small>CAP GPS</small>';headingLabel.append(heading);$('navSpeedRefresh').after(headingLabel);
+$('navWindRefresh').hidden=true;
+$('navWindRefresh').after(panel);
+$('navigationOptionsModal')?.querySelector('.modalContent')?.insertAdjacentHTML('beforeend','<button id="sf-mode" class="secondaryButton sf-mode" type="button">Passer en mode régate</button>');
+const carto=$('btnWind').cloneNode(false);carto.id='sf-carto';carto.innerHTML='<span aria-hidden="true">⌖</span><strong>CARTO</strong>';$('btnWind').replaceWith(carto);
+const mark=$('btnMarker').cloneNode(true);$('btnMarker').replaceWith(mark);mark.id='sf-marker';
+const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);
+const overlays=document.createElement('div');
+overlays.innerHTML=`
+<dialog id="sf-map-dialog" class="sf-full">
+ <header><button id="sf-close-map" type="button" aria-label="Retour au cadran">‹ Cadran</button><b id="sf-map-top">— nd · —</b><button id="sf-courses" type="button">Parcours</button></header>
+ <main><div id="sf-map" class="sf-map"></div><div class="sf-map-tools"><button id="sf-map-minus" type="button" aria-label="Zoom arrière">−</button><button id="sf-map-plus" type="button" aria-label="Zoom avant">+</button><button id="sf-map-wide" type="button">Parcours entier</button></div></main>
+ <aside><div id="sf-map-caption">Schéma GPS hors ligne · pas une carte marine</div><button id="sf-plan" type="button">Vent simulé : désactivé</button><div id="sf-plan-editor" hidden><label>Vent venant de <input id="sf-plan-input" type="number" min="0" max="359" inputmode="numeric" value="270"> °</label><small>Angles indicatifs · n’affecte ni la polaire ni le journal.</small></div></aside>
+</dialog>
+<dialog id="sf-course-dialog" class="sf-dialog"><header><b>Parcours</b><button id="sf-close-course" type="button" aria-label="Fermer">×</button></header>
+ <p>Choisir ou modifier le parcours ne change ni la ligne ni le chrono.</p>
+ <div class="sf-row"><select id="sf-course-select" aria-label="Parcours enregistré"></select><button id="sf-course-use" type="button">Utiliser</button></div>
+ <div class="sf-row"><button id="sf-course-edit" type="button">Modifier une copie</button><button id="sf-course-new" type="button">Nouveau</button><button id="sf-course-none" type="button">Sans parcours</button></div>
+ <section id="sf-editor" hidden>
+   <label>Nom du parcours <input id="sf-course-name" maxlength="50" placeholder="Parcours 4"></label>
+   <p>Ajoute des points sur le schéma, au GPS ou avec leurs coordonnées, puis ajuste l’ordre.</p>
+   <div id="sf-edit-map" class="sf-map"></div>
+   <div id="sf-waypoint-list"></div>
+   <div class="sf-row"><input id="sf-lat" type="number" step="any" placeholder="Latitude" aria-label="Latitude"><input id="sf-lon" type="number" step="any" placeholder="Longitude" aria-label="Longitude"><button id="sf-add-ll" type="button">Ajouter</button></div>
+   <div class="sf-row"><button id="sf-add-gps" type="button">Ajouter ici (GPS)</button><button id="sf-save-course" class="sf-primary" type="button">Enregistrer et utiliser</button></div>
+ </section><div id="sf-course-msg" class="sf-msg" role="status"></div>
+</dialog>
+<dialog id="sf-marker-dialog" class="sf-dialog"><header><b>Marqueur</b><button id="sf-close-marker" type="button" aria-label="Fermer">×</button></header>
+ <div class="sf-row"><button id="sf-normal-marker" type="button">Autres marqueurs</button></div>
+ <label>Nouvelle force, facultatif (nd) <input id="sf-wind-force" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="Sans chiffre"></label>
+ <div class="sf-row"><button id="sf-wind-up" type="button">Vent monté</button><button id="sf-wind-down" type="button">Vent baissé</button></div><div id="sf-wind-msg" role="status"></div>
+</dialog>`;
+document.body.append(overlays);
+let courses=[];
+try{courses=JSON.parse(localStorage.getItem(KEY)||'[]').map(C.cleanCourse).filter(Boolean);}catch{}
+if(demo&&courses.length===0)courses=[{id:'demo-1',name:'Parcours démo 1',points:[[140,220],[280,130],[170,-30]].map((p,i)=>({...C.position(demo.base,...p),name:'Bouée '+(i+1)}))},{id:'demo-2',name:'Parcours démo 2',points:[[10,190],[-100,100],[120,-25]].map((p,i)=>({...C.position(demo.base,...p),name:'Bouée '+(i+1)}))}];
+let draft=null,zoom=1,sim=false,simWind=270,voice=null,voiceWanted=false,voiceStatus='',voiceSnapshot=null,lastKey='',lastMapKey='',editTransform=null,uiMessage='',msgUntil=0,undo=null,lastNavId=null;
+const nav=()=>H.active;
+function state(make=false){const n=nav();if(!n)return null;if(!n.regatta&&make)n.regatta={mode:'balade',phase:'ready',ends:{},side:null,duration:300,startAt:null,course:null,leg:0,events:[]};return n.regatta||null;}
+const phase=s=>s?.mode==='regate'?(s.phase==='race'?'race':'pre'):'balade';
+function event(type, extra={}){const s=state(true);if(!s)return;s.events??=[];s.events.push({type,at:new Date().toISOString(),...extra});}
+function save(){H.checkpoint();lastKey='';lastMapKey='';paint(true);}
+const lastPoint=()=>nav()?.track?.at(-1);
+function currentFix(limit=15){const p=lastPoint();return nav()?.gpsStatus==='active'&&C.fix(p,Date.now(),limit)?p:null;}
+const pos=(p)=>({latitude:p.latitude,longitude:p.longitude,accuracy:p.accuracy,timestamp:p.timestamp});
+function note(x){uiMessage=x;msgUntil=Date.now()+4200;lastKey='';paint(true);}
+function routeState(){const s=state(true);return {s,points:s?.course?.points||[]};}
+const met=m=>m>=1852?(m/1852).toLocaleString('fr-FR',{maximumFractionDigits:2})+' NM':Math.round(m)+' m';
+const angleText=n=>String(Math.round(n)%360).padStart(3,'0')+'°';
+const timeText=n=>n==null?'—:—':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const fmtGPS=n=>Number.isFinite(n)?n.toFixed(5):'';
+function modeSwitch(){
+ if(!nav())return;
+ const s=state(true);H.closeMenus();
+ if(s.mode==='regate'){
+   if(s.phase==='countdown'&&!confirm('Revenir en balade arrête le chrono. Continuer ?'))return;
+   s.mode='balade';s.phase='ready';s.startAt=null;stopVoice();event('mode',{mode:'balade'});
+ }else{s.mode='regate';s.phase='ready';s.startAt=null;s.leg=0;event('mode',{mode:'regate'});}
+ save();
+}
+function pointEnd(which,p=currentFix()){
+ const s=state();if(phase(s)!=='pre')return false;
+ if(!p||!C.fix(p,Date.now())||nav()?.gpsStatus!=='active'){note('GPS insuffisant : attends une position récente à ±15 m ou mieux.');return false;}
+ const old=s.ends[which],other=s.ends[which==='committee'?'pin':'committee'];
+ if(other&&C.range(other,p).meters<5){note('Les deux points sont à moins de 5 m. Vérifie le côté pointé.');return false;}
+ undo={which,old};s.ends[which]=pos(p);event('endpoint',{which,position:pos(p)});save();
+ note((which==='committee'?'Comité':'Bouée')+' enregistré · GPS ±'+Math.round(p.accuracy)+' m');
+ return true;
+}
+function setSide(){const s=state();const p=currentFix();const v=C.line(s?.ends.committee,s?.ends.pin,p);if(!v||Math.abs(v.across)<Math.max(3,p.accuracy)){note('Écarte-toi de la ligne du côté pré-départ, puis réessaie.');return;}s.side=Math.sign(v.across);event('prestart-side',{side:s.side});save();}
+function start(){const s=state();if(phase(s)!=='pre')return;s.startAt=Date.now()+s.duration*1000;s.phase='countdown';event('timer-start',{startAt:s.startAt,duration:s.duration});save();}
+function sync(){const s=state(),next=C.nearestMinute(s?.startAt);if(s?.phase!=='countdown'||!next)return;s.startAt=next;event('timer-sync',{startAt:next});save();note('Recalé à '+timeText(C.left(next)));}
+function markNext(){const {s,points}=routeState();if(!s||s.leg>=points.length)return;event('waypoint',{index:s.leg,name:points[s.leg].name});s.leg++;save();}
+function countdownTick(s){if(s?.mode==='regate'&&s.phase==='countdown'&&C.left(s.startAt)===0){s.phase='race';stopVoice();event('start',{startAt:s.startAt});H.checkpoint();lastKey='';}}
+function lineSVG(s,p){
+ const a=s.ends.committee,b=s.ends.pin;
+ if(!a||!b)return '<div class="sf-blank">Pointe le Comité et la Bouée pour dessiner la ligne.</div>';
+ const course=s.side||1,f=C.line(a,b,p,course),length=C.range(a,b).meters;
+ const along=f?.along??length/2,across=f?.across??0;
+ const scale=Math.min(250/Math.max(20,length,1.08*Math.abs(along),1.08*Math.abs(along-length)),92/Math.max(22,Math.abs(across)*1.12));
+ const x0=165-length*scale/2,x1=165+length*scale/2,y0=77;
+ const bx=Math.min(319,Math.max(12,x0+along*scale)),by=Math.max(16,Math.min(177,y0+across*scale));
+ const step=[10,20,40,80,150,300].find(v=>v*scale>=26)||300;
+ const bands=[step,step*2].filter(v=>y0+v*scale<175).map(v=>'<path d="M22 '+(y0+v*scale)+'H310" class="sf-gridline"/><text x="24" y="'+(y0+v*scale-4)+'">'+v+' m</text>').join('');
+ const relative=C.offset(a,b),delta=Number.isFinite(p?.heading)?p.heading*Math.PI/180-Math.atan2(relative.x,relative.y):0;
+ const rotation=Math.atan2(Math.cos(delta),course*Math.sin(delta))*180/Math.PI;
+ const sideLabel=s.side?'Côté pré-départ':'Côté pré-départ à définir';
+ return '<svg class="sf-line" viewBox="0 0 330 188" role="img" aria-label="Ligne virtuelle et position GPS du bateau"><text x="165" y="16" text-anchor="middle">'+(s.side?'Côté parcours':'Ligne virtuelle')+'</text>'+bands+'<path class="sf-start-line" d="M'+x0+' '+y0+'H'+x1+'"/><rect class="sf-end" x="'+(x0-4)+'" y="'+(y0-4)+'" width="8" height="8" rx="1"/><circle class="sf-end" cx="'+x1+'" cy="'+y0+'" r="4.5"/><text x="'+x0+'" y="66" text-anchor="middle">Comité</text><text x="'+x1+'" y="66" text-anchor="middle">Bouée</text>'+(f?'<path class="sf-offset" d="M'+bx+' '+y0+'V'+by+'"/><circle class="sf-halo" cx="'+bx+'" cy="'+by+'" r="12"/><path class="sf-boat" transform="translate('+bx+' '+by+') rotate('+rotation+')" d="M0 -9L-6 7L0 4L6 7Z"/>':'')+'<text x="165" y="183" text-anchor="middle">'+sideLabel+'</text></svg>';
+}
+function nextSummary(s,p){
+ const points=s?.course?.points??[];const point=points[s?.leg??0];const r=C.range(p,point);
+ if(!point)return '<p class="sf-sub">'+(points.length?'Toutes les marques ont été notées.':'Aucun parcours sélectionné. Choisis-le dans Carto → Parcours.')+'</p>';
+ return '<div class="sf-leg"><div><small>'+esc(point.name)+'</small><b>'+(r?met(r.meters):'—')+'</b></div><div><small>Direction GPS</small><b>'+(r?angleText(r.bearing):'—')+'</b></div></div><button class="sf-primary sf-wide" data-act="next" type="button">Bouée suivante</button>';
+}
+function mapPiece(s,full=false,editing=false){
+ const p=currentFix(25),n=nav(),pts=editing?draft?.points??[]:s?.course?.points??[],ends=s?.ends||{};
+ const track=editing||!full?[]:(n?.track??[]).slice(-180).filter((_,i)=>i%3===0);
+ const route=[p,ends.committee,ends.pin,...pts,...track].filter(C.ok);
+ const base=route[0]??demo?.base??null;
+ if(!base){if(editing)editTransform=null;return '<div class="sf-blank">Pas de position ni de parcours. Ajoute une coordonnée pour commencer.</div>';}
+ const W=420,V=full||editing?345:185;
+ const xy=route.map(a=>C.offset(base,a));const minX=Math.min(...xy.map(a=>a.x)),maxX=Math.max(...xy.map(a=>a.x)),minY=Math.min(...xy.map(a=>a.y)),maxY=Math.max(...xy.map(a=>a.y));
+ const k=Math.min((W-70)/Math.max(180,maxX-minX),(V-55)/Math.max(180,maxY-minY))*(full?zoom:1);
+ const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+ const xyOf=a=>{const b=C.offset(base,a);return [W/2+(b.x-cx)*k,V/2-(b.y-cy)*k];};
+ if(editing)editTransform={W,V,convert:(x,y)=>C.position(base,cx+(x-W/2)/k,cy-(y-V/2)/k)};
+ const seq=(route)=>route.map(q=>xyOf(q).join(',')).join(' ');
+ let svg='<svg class="sf-course-map" viewBox="0 0 '+W+' '+V+'" role="img" aria-label="Schéma du parcours GPS, nord en haut"><text x="398" y="18" text-anchor="middle">N ↑</text>';
+ for(let a=35;a<W;a+=35)svg+='<path d="M'+a+' 0V'+V+'" class="sf-gridline"/>';
+ for(let a=35;a<V;a+=35)svg+='<path d="M0 '+a+'H'+W+'" class="sf-gridline"/>';
+ if(track.length>1)svg+='<polyline class="sf-track" points="'+seq(track)+'"/>';
+ if(ends.committee&&ends.pin)svg+='<polyline class="sf-start-line" points="'+seq([ends.committee,ends.pin])+'"/>';
+ if(pts.length>1)svg+='<polyline class="sf-route" points="'+seq(pts)+'"/>';
+ pts.forEach((v,i)=>{const [x,y]=xyOf(v);svg+='<circle class="'+(i===(s?.leg??0)?'sf-mark-active':'sf-mark')+'" cx="'+x+'" cy="'+y+'" r="8"/><text x="'+x+'" y="'+(y+3.4)+'" text-anchor="middle">'+(i+1)+'</text>';
+ if(full&&sim&&i>0){const prev=pts[i-1],[a,b]=xyOf(prev),g=C.range(prev,v);svg+='<text x="'+((x+a)/2+7)+'" y="'+((y+b)/2-5)+'">'+Math.round(C.angle(g.bearing,simWind))+'°</text>'; }});
+ if(full&&sim){const f=simWind*Math.PI/180,wx=40,wy=45;svg+='<path class="sf-offset" d="M'+wx+' '+wy+'l'+(-Math.sin(f)*24)+' '+(Math.cos(f)*24)+'"/><circle class="sf-end" cx="'+wx+'" cy="'+wy+'" r="3"/><text x="13" y="19">Vent saisi : '+simWind+'°</text>';}
+ if(p){const [x,y]=xyOf(p);svg+='<circle class="sf-halo" cx="'+x+'" cy="'+y+'" r="12"/><path class="sf-boat" transform="translate('+x+' '+y+') rotate('+(Number.isFinite(p.heading)?p.heading:0)+')" d="M0 -9L-6 7L0 4L6 7Z"/>';}
+ return svg+'</svg>';
+}
+function renderPanel(s,m,p){
+ if(m==='balade'){return '<div class="sf-title"><b>Balade</b><span>'+ (demo?'GPS SIMULÉ':'GPS')+'</span></div>'+mapPiece(s)+'<p class="sf-sub">Passe en régate depuis le menu ☰ quand tu arrives sur zone.</p>';}
+ if(m==='race')return '<div class="sf-title"><b>En course</b><span>'+esc(s.course?.name||'Sans parcours')+'</span></div>'+mapPiece(s)+nextSummary(s,p);
+ const f=C.line(s.ends.committee,s.ends.pin,p,s.side||1);
+ const tick=C.left(s.startAt),running=s.phase==='countdown';
+ let dist='—',side=s.side?'GPS indisponible':'Côté à définir';
+ if(f){dist=met(Math.abs(f.across));side=!s.side?'Côté à définir':Math.abs(f.across)<p.accuracy?'Sur la ligne (± GPS)':f.across>0?'Côté pré-départ':'Côté parcours';if(f.along<0||f.along>f.length)side+=' · prolongement';}
+ return '<div class="sf-title"><b>Pré-départ</b><span>'+ (s.ends.committee&&s.ends.pin?'Ligne pointée':'Préparer la ligne')+'</span></div>'+
+ '<div class="sf-timer">'+timeText(running?tick:s.duration)+'</div>'+lineSVG(s,p)+
+ '<div class="sf-distance"><b>'+dist+'</b><span>'+esc(side)+'</span></div>'+
+ '<div class="sf-row sf-end-buttons"><button data-act="committee" class="'+(s.ends.committee?'sf-pointed':'')+'" type="button">⚑ Comité'+(s.ends.committee?' ✓':'')+'</button><button data-act="pin" class="'+(s.ends.pin?'sf-pointed':'')+'" type="button">● Bouée'+(s.ends.pin?' ✓':'')+'</button></div>'+
+ '<div class="sf-row sf-start-actions">'+(running?'<button data-act="sync" class="sf-primary" type="button">Recaler</button><button data-act="reset" type="button">Arrêter</button>':'<label class="sf-sr" for="sf-duration">Durée du chrono</label><select id="sf-duration"><option value="300"'+(s.duration===300?' selected':'')+'>5 min</option><option value="240"'+(s.duration===240?' selected':'')+'>4 min</option><option value="180"'+(s.duration===180?' selected':'')+'>3 min</option><option value="120"'+(s.duration===120?' selected':'')+'>2 min</option><option value="60"'+(s.duration===60?' selected':'')+'>1 min</option></select><button data-act="start" class="sf-primary" type="button">Lancer le chrono</button>')+'</div>'+
+ '<div class="sf-row sf-secondary">'+(s.ends.committee&&s.ends.pin?'<button data-act="side" type="button">'+(s.side?'Reprendre':'Définir')+' le côté pré-départ ici</button>':'')+(undo?'<button data-act="undo" type="button">Annuler le pointage</button>':'')+
+ (('SpeechRecognition'in window||'webkitSpeechRecognition'in window)&&!demo?'<button data-act="voice" type="button">'+(voiceWanted?'Couper le micro':'Micro (essai)')+'</button>':'')+
+ '</div>'+(voiceStatus?'<p class="sf-sub">'+esc(voiceStatus)+'</p>':'');
+}
+function paint(force=false){
+ const n=nav();if(lastNavId!==n?.id){lastNavId=n?.id;undo=null;stopVoice();lastKey='';}
+ panel.hidden=!n||!H.visible;if(!n){stopVoice();if($('sf-map-dialog').open)$('sf-map-dialog').close();if($('sf-course-dialog').open)$('sf-course-dialog').close();return;}
+ const s=state(),now=Date.now(),p=currentFix(25);
+ countdownTick(s);const m=phase(s);
+ $('navigationPage').dataset.sfPhase=m;$('sf-mode').textContent=m==='balade'?'Passer en mode régate':'Revenir en balade';
+ const key=JSON.stringify([n.id,m,p?.timestamp,s?.phase,s?.startAt,C.left(s?.startAt,now),s?.course?.id,s?.leg,s?.side,voiceStatus,msgUntil>now?uiMessage:'']);
+ if((force||key!==lastKey)&& !panel.contains(document.activeElement.closest('select, input'))){const focused=panel.contains(document.activeElement)?document.activeElement.dataset.act:null;
+   panel.innerHTML=renderPanel(s,m,p)+(msgUntil>now?'<div class="sf-msg" role="status">'+esc(uiMessage)+'</div>':'')+(demo?'<button data-act="demo" class="sf-demo-btn" type="button">DÉMO · Position suivante ('+demo.index+'/10)</button>':'');
+   if(focused)panel.querySelector('[data-act="'+focused+'"]')?.focus({preventScroll:true});
+   lastKey=key;
+ }
+ if($('sf-map-dialog').open){
+  $('sf-map-top').textContent=(p?Number(n.currentSpeedKn||0).toFixed(1)+' nd':'— nd')+' · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  const k=JSON.stringify([n.id,p?.timestamp,zoom,sim,simWind,s?.course?.id,s?.leg,s?.ends]);
+  if(force||k!==lastMapKey){$('sf-map').innerHTML=mapPiece(s,true);lastMapKey=k;}
+  $('sf-map-caption').textContent=(s?.course?.name?s.course.name+' · ':'')+'Schéma GPS hors ligne, pas une carte marine';
+ }
+}
+panel.addEventListener('change',e=>{if(e.target.id==='sf-duration'){const s=state();if(s)s.duration=Number(e.target.value);H.checkpoint();}});
+panel.addEventListener('click',e=>{const act=e.target.closest('button')?.dataset.act;const s=state();
+ if(act==='demo'){demo.next();lastKey='';paint(true);}
+ if(!s)return;
+ if(act==='committee'||act==='pin')pointEnd(act);
+ else if(act==='side')setSide();
+ else if(act==='start')start();
+ else if(act==='sync')sync();
+ else if(act==='reset'&&confirm('Arrêter le chrono ?')){s.phase='ready';s.startAt=null;stopVoice();event('timer-stop');save();}
+ else if(act==='next')markNext();
+ else if(act==='undo'&&undo){const u=undo;undo=null;if(u.old)s.ends[u.which]=u.old;else delete s.ends[u.which];event('endpoint-undo',{which:u.which});save();}
+ else if(act==='voice'){if(voiceWanted)stopVoice();else if(confirm('Activer le micro jusqu’au départ ? La reconnaissance peut utiliser le service vocal du navigateur.'))beginVoice();lastKey='';paint(true);}
+});
+$('sf-mode').addEventListener('click',modeSwitch);
+carto.addEventListener('click',()=>{$('sf-map-dialog').showModal();paint(true);});
+$('sf-close-map').onclick=()=>$('sf-map-dialog').close();
+$('sf-map-plus').onclick=()=>{zoom=Math.min(5,zoom*1.35);paint(true);};$('sf-map-minus').onclick=()=>{zoom=Math.max(.35,zoom/1.35);paint(true);};$('sf-map-wide').onclick=()=>{zoom=1;paint(true);};
+$('sf-plan').onclick=()=>{sim=!sim;$('sf-plan-editor').hidden=!sim;$('sf-plan').textContent=sim?'Vent simulé : activé':'Vent simulé : désactivé';paint(true);};
+$('sf-plan-input').oninput=e=>{const v=e.target.valueAsNumber;if(Number.isInteger(v)&&v>=0&&v<=359){simWind=v;paint(true);}};
+function renderCourses(){const select=$('sf-course-select'),previous=select.value||state()?.course?.id;
+ select.replaceChildren(new Option('Choisir un parcours…',''),...courses.map(c=>new Option(c.name,c.id)));select.value=previous||'';
+}
+function setRoute(c){const s=state(true);if(!s)return;s.course=c?C.cleanCourse(c):null;s.leg=0;event('course',{name:s.course?.name??null});save();$('sf-course-dialog').close();}
+function editorDraw(){
+ $('sf-editor').hidden=!draft;if(!draft)return;
+ $('sf-edit-map').innerHTML=mapPiece(state(),false,true);
+ $('sf-waypoint-list').innerHTML=draft.points.map((p,i)=>'<div class="sf-point-row"><span>'+esc(p.name)+' · '+fmtGPS(p.latitude)+', '+fmtGPS(p.longitude)+'</span><button aria-label="Monter la marque '+(i+1)+'" type="button" data-i="'+i+'" data-op="up">↑</button><button aria-label="Descendre la marque '+(i+1)+'" type="button" data-i="'+i+'" data-op="down">↓</button><button aria-label="Supprimer la marque '+(i+1)+'" type="button" data-i="'+i+'" data-op="del">×</button></div>').join('');
+}
+function editCourse(copy){draft={points:copy?.points.map(x=>({...x}))??[]};$('sf-course-name').value=copy?copy.name+' (copie)':'';$('sf-course-msg').textContent='';editorDraw();}
+function draftAdd(p){if(!draft||!C.ok(p)||draft.points.length>=40){$('sf-course-msg').textContent='Coordonnées non valides (40 marques maximum).';return;}
+ draft.points.push({latitude:p.latitude,longitude:p.longitude,name:'Bouée '+(draft.points.length+1)});$('sf-course-msg').textContent='';editorDraw();
+}
+$('sf-courses').onclick=()=>{draft=null;editorDraw();renderCourses();$('sf-course-msg').textContent='';$('sf-course-dialog').showModal();};
+$('sf-close-course').onclick=()=>$('sf-course-dialog').close();
+$('sf-course-use').onclick=()=>{const c=courses.find(x=>x.id===$('sf-course-select').value);if(c)setRoute(c);else $('sf-course-msg').textContent='Choisis un parcours dans la liste.';};
+$('sf-course-none').onclick=()=>setRoute(null);
+$('sf-course-edit').onclick=()=>{const c=courses.find(x=>x.id===$('sf-course-select').value);if(c)editCourse(c);else $('sf-course-msg').textContent='Choisis le parcours à copier.';};
+$('sf-course-new').onclick=()=>editCourse(null);
+$('sf-add-gps').onclick=()=>{const p=currentFix();if(p)draftAdd(p);else $('sf-course-msg').textContent='GPS insuffisant : attends un point récent à ±15 m.';};
+$('sf-add-ll').onclick=()=>draftAdd({latitude:$('sf-lat').valueAsNumber,longitude:$('sf-lon').valueAsNumber});
+$('sf-edit-map').onclick=e=>{const svg=e.target.closest('svg');if(!svg||!editTransform)return;const b=svg.getBoundingClientRect();draftAdd(editTransform.convert((e.clientX-b.left)/b.width*editTransform.W,(e.clientY-b.top)/b.height*editTransform.V));};
+$('sf-waypoint-list').onclick=e=>{const b=e.target.closest('button');if(!b||!draft)return;const i=Number(b.dataset.i),j=i+(b.dataset.op==='up'?-1:1);
+ if(b.dataset.op==='del')draft.points.splice(i,1);else if(j>=0&&j<draft.points.length)[draft.points[i],draft.points[j]]=[draft.points[j],draft.points[i]];
+ draft.points.forEach((p,k)=>p.name='Bouée '+(k+1));editorDraw();};
+$('sf-save-course').onclick=()=>{const c=C.cleanCourse({id:globalThis.crypto?.randomUUID?.()||String(Date.now()),name:$('sf-course-name').value,points:draft?.points});
+ if(!c){$('sf-course-msg').textContent='Donne un nom et ajoute au moins une bouée.';return;}
+ try{localStorage.setItem(KEY,JSON.stringify([...courses,c]));courses.push(c);setRoute(c);}catch{$('sf-course-msg').textContent='Stockage indisponible : parcours non enregistré.';}
+};
+mark.onclick=()=>{$('sf-wind-force').value='';$('sf-wind-msg').textContent='';$('sf-marker-dialog').showModal();};
+$('sf-close-marker').onclick=()=>$('sf-marker-dialog').close();
+$('sf-normal-marker').onclick=()=>{$('sf-marker-dialog').close();H.openMarker();};
+function wind(dir){const f=$('sf-wind-force'),v=f.value===''?null:f.valueAsNumber;if(f.value!==''&&(!Number.isFinite(v)||v<0||v>100)){$('sf-wind-msg').textContent='Indique une force entre 0 et 100 nd, ou laisse vide.';return;}H.wind(dir,v);$('sf-marker-dialog').close();note('Observation de vent ajoutée au journal.');}
+$('sf-wind-up').onclick=()=>wind('monté');$('sf-wind-down').onclick=()=>wind('baissé');
+function stopVoice(){voiceWanted=false;const old=voice;voice=null;voiceStatus='';voiceSnapshot=null;try{old?.abort();}catch{}}
+function beginVoice(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech)return;
+ voiceWanted=true;voiceStatus='Écoute active : « SpeedFeet, pointe comité / bouée »';
+ const r=new Speech();voice=r;r.lang='fr-FR';r.continuous=true;r.interimResults=false;
+ r.onspeechstart=()=>{const fix=currentFix();voiceSnapshot=fix?pos(fix):null;};
+ r.onresult=e=>{
+   for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
+     const t=e.results[i][0].transcript.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+     const m=t.match(/^(?:speedfeet|speed feet|speed fit) pointe (?:le |la )?(comite|bouee)$/);
+     if(!m||!voiceSnapshot||!voiceWanted)continue;
+     if(pointEnd(m[1]==='comite'?'committee':'pin',voiceSnapshot)){const u=new SpeechSynthesisUtterance(m[1]==='comite'?'Comité enregistré':'Bouée enregistrée');u.lang='fr-FR';try{speechSynthesis.speak(u);}catch{}}
+     voiceSnapshot=null;
+   }
+ };
+ r.onerror=e=>{if(e.error==='no-speech')return;stopVoice();voiceStatus='Micro indisponible. Les deux boutons restent actifs.';paint(true);};
+ r.onend=()=>{if(voice===r&&voiceWanted&&!document.hidden&&phase(state())==='pre'){setTimeout(()=>{if(voice===r&&voiceWanted)try{r.start();}catch{stopVoice();}},350);}};
+ try{r.start();}catch{stopVoice();voiceStatus='Impossible d’activer le micro.';}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
+setInterval(()=>{if(voiceWanted&&(!H.visible||phase(state())!=='pre'))stopVoice();paint();},250);
+})();

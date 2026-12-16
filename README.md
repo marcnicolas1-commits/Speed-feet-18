@@ -1,3 +1,21 @@
+# SpeedFeet Analyzer · Bêta régate 1
+
+Branche de test séparée. Ne pas déployer cette branche sur la production stable.
+
+- Lance une sortie en Balade puis choisis **☰ → Passer en mode régate**. La trace continue.
+- **Comité** et **Bouée** capturent le dernier point GPS récent à ±15 m ou mieux. L’estimation de la distance dépend de la précision du téléphone et des deux pointages ; elle ne constitue pas un jugement officiel du départ. Pour orienter le dessin, utilise **Définir le côté pré-départ ici** en te plaçant clairement de ce côté.
+- Lance ou recale le chrono au signal. La commande **Recaler** cale la minute restante la plus proche, avec un minimum d’une minute. Après zéro le carré revient au schéma de course.
+- **Carto → Parcours** sélectionne ou crée le parcours à tout moment. Les marques peuvent être ajoutées par coordonnées, GPS ou tap sur le schéma (brouillon, vérifier les coordonnées). Une modification se fait dans une copie ; elle ne touche pas à la ligne ni au chrono. Le prochain passage se valide manuellement.
+- Le vent simulé en Carto n’influence ni le journal ni les cibles. Le schéma est hors ligne, sans carte marine. La première ouverture en ligne installe les fichiers de l’appli. Le fond satellite de l’historique existant reste un service externe.
+- **Micro (essai)** est une option dépendante du navigateur, uniquement en pré-départ au premier plan. La reconnaissance peut utiliser le service vocal du navigateur. Les deux commandes restreintes « SpeedFeet, pointe comité/bouée » sont expérimentales. Les boutons restent la méthode principale. Aucun modèle GPT ni aucune clé API n’est intégré à cette bêta.
+- **Essayer avec un GPS simulé** démarre une instance de démonstration isolée ; les sorties et parcours de démo sont distincts des données réelles de la bêta.
+- La version bêta utilise un autre site ; aucune migration automatique de l’historique de production. Les parcours personnalisés restent locaux à cet appareil.
+
+## Vérifications
+`node tests/regatta-core.cjs` (géométrie, chrono, qualité du GPS, validation des parcours).
+
+---
+
 # SpeedFeet V3.3.2
 
 Évolutions :
