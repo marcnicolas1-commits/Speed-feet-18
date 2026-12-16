@@ -117,3 +117,24 @@
 .sf-wind-indicator svg{width:57px;height:57px;transform:rotate(var(--sf-wind-angle));fill:#d7fff2;stroke:#0c2434;stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #001017)}
 .sf-dialog .sf-checkbox{display:flex;align-items:center;gap:8px}
 .sf-menu-extra{margin-top:3px}
+
+/* Pas de transformation CSS du conteneur Leaflet en vue nord, y compris sur Safari. */
+.sf-map-bearing.leaflet-container{inset:0;transform:none;width:100%;height:100%;background-color:#10293e;background-image:linear-gradient(#33536a45 1px,transparent 1px),linear-gradient(90deg,#33536a45 1px,transparent 1px);background-size:35px 35px}
+.sf-map-bearing[data-rotated="true"].leaflet-container{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%) rotate(calc(0deg - var(--sf-bearing,0deg)))}
+#sf-map-dialog .sf-map-bearing{touch-action:none}
+#sf-mini-map .sf-map-bearing{touch-action:pan-y}
+#sf-close-map{width:44px;font-size:19px!important;flex:0 0 44px}
+#sf-map-dialog>header{background:transparent;padding:0;border:0;box-shadow:none}
+
+.sf-start-face{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));align-items:center;gap:4px;padding-top:5px;text-align:center;background:#081727;border:1px solid var(--sf-border);border-radius:11px}
+.sf-start-face .sf-timer{grid-column:1/-1;grid-row:1;pointer-events:none;color:#fff;padding-inline:45px;font-size:clamp(43px,15vw,80px);margin-top:5px}
+.sf-start-face button{justify-self:center;line-height:1;touch-action:manipulation}
+.sf-start-face .sf-start-map{grid-column:3;grid-row:1;justify-self:end;align-self:start;margin-right:5px;width:44px;font-size:20px;padding:0}
+.sf-start-face .sf-start-point{grid-row:2;display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;margin-inline:3px}
+.sf-start-face .sf-start-point[data-act=pin]{grid-column:1;justify-self:start}
+.sf-start-face .sf-start-point[data-act=committee]{grid-column:3;justify-self:end}
+.sf-start-point svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sf-start-face .sf-start-diagram{grid-row:3;grid-column:1/-1;height:clamp(43px,13vw,68px);background:transparent;border:0}
+.sf-start-face .sf-start-line{stroke-width:1.5}
+.sf-approach b{font-size:clamp(21px,6.5vw,32px);line-height:1}
+.sf-go strong{font-size:clamp(16px,4.7vw,21px)}

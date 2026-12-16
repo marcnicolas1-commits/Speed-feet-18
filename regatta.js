@@ -10,7 +10,7 @@ const heading=$('navHeading');const headingLabel=document.createElement('div');h
 $('navWindRefresh').hidden=true;
 $('navWindRefresh').after(panel);
 $('navigationOptionsModal')?.querySelector('.modalContent')?.insertAdjacentHTML('beforeend','<button id="sf-mode" class="secondaryButton sf-mode" type="button">Passer en mode régate</button>');
-const carto=$('btnWind').cloneNode(false);carto.id='sf-carto';carto.innerHTML='<span aria-hidden="true">⌖</span><strong>CARTO</strong>';$('btnWind').replaceWith(carto);
+const carto=$('btnWind').cloneNode(false);carto.id='sf-carto';carto.innerHTML='<span aria-hidden="true">⌖</span><strong>RÉGATE</strong>';$('btnWind').replaceWith(carto);
 const navMenu=$('navigationOptionsModal').querySelector('.modalContent');
 navMenu.insertAdjacentHTML('beforeend','<button id="sf-courses" class="secondaryButton sf-menu-extra" type="button" hidden>Choisir le parcours</button><button id="sf-nav-prefs" class="secondaryButton sf-menu-extra" type="button">Réglages régate</button>');
 $('settingsPage')?.querySelector('#btnSaveSettings')?.insertAdjacentHTML('afterend','<button id="sf-settings-prefs" class="secondaryButton fullWidthAction" type="button">Réglages régate</button>');
@@ -21,7 +21,7 @@ overlays.innerHTML=`
 <dialog id="sf-map-dialog" class="sf-full">
  <div id="sf-map" class="sf-map" aria-label="Carte GPS plein écran"></div>
  <div id="sf-wind-indicator" class="sf-wind-indicator" role="img" aria-label="Direction du vent saisi" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 55 31H39V57H25V31H9Z"/></svg></div>
- <header><button id="sf-close-map" type="button" aria-label="Retour au cadran">‹ Cadran</button><b id="sf-map-top">— nd · —</b><button id="sf-map-orient" type="button" aria-pressed="false">Nord ↑</button></header>
+ <header><button id="sf-close-map" type="button" aria-label="Retour au cadran">✕</button><b id="sf-map-top">— nd · —</b><button id="sf-map-orient" type="button" aria-pressed="false">Nord ↑</button></header>
  <div class="sf-map-tools"><button id="sf-map-minus" type="button" aria-label="Zoom arrière">−</button><button id="sf-map-plus" type="button" aria-label="Zoom avant">+</button><button id="sf-map-wide" type="button">Vue d’ensemble</button></div>
  <aside><div class="sf-map-foot"><button id="sf-plan" type="button" aria-expanded="false">Vent</button><select id="sf-map-layer" aria-label="Fond de carte"><option value="photo">Photo IGN</option><option value="plan">Plan IGN</option><option value="schematic">Schéma GPS</option></select></div><div id="sf-plan-editor" hidden><label><input id="sf-wind-show" type="checkbox"> Flèche sur la carte</label><label>Vent venant de <input id="sf-plan-input" type="number" min="0" max="359" inputmode="numeric" value="270"> °</label><small>Axe saisi à la main · n’affecte ni la polaire ni le journal.</small></div><div id="sf-map-caption">Schéma GPS · pas une carte marine</div></aside>
 </dialog>
@@ -56,7 +56,7 @@ let courses=[];
 try{courses=JSON.parse(localStorage.getItem(KEY)||'[]').map(C.cleanCourse).filter(Boolean);}catch{}
 if(demo&&courses.length===0)courses=demo.courses.map(C.cleanCourse);
 let draft=null,zoom=1,sim=false,simWind=270,voice=null,voiceWanted=false,voiceStatus='',voiceSnapshot=null,lastKey='',lastMapKey='',editTransform=null,uiMessage='',msgUntil=0,undo=null,lastNavId=null;
-let photo=null,mini=null,mapLayer="photo",photoFit=false,photoStatus="",miniStatus="",audioHint="",touchUntil=0,miniKey='',orientation='north',overview=false,rotation=0;
+let photo=null,mini=null,mapLayer="photo",photoFit=false,photoStatus="",miniStatus="",audioHint="",touchUntil=0,miniKey='',orientation='north',overview=false,rotation=0,mapFree=false;
 const PREFS=KEY+'-prefs';
 let prefs={auto:false,radius:30},arrival=null;
 try{const stored=JSON.parse(localStorage.getItem(PREFS));if(stored){if(Number.isInteger(stored.radius)&&stored.radius>=10&&stored.radius<=200)prefs={auto:stored.auto===true,radius:stored.radius};orientation=stored.orientation==='gps'?'gps':'north';}}catch{}
@@ -140,21 +140,22 @@ function countdownTick(s){
  audio.tick(s.startAt,Date.now(),!document.hidden);
  if(C.left(s.startAt)===0){s.phase='race';stopVoice();event('start',{startAt:s.startAt});H.checkpoint();lastKey='';}
 }
+function startEndButton(key,label,isSet,icon){
+ return '<button class="sf-start-point'+(isSet?' sf-pointed':'')+'" type="button" data-act="'+key+'" aria-label="'+(isSet?'Repointer ':'Pointer ')+label+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg><span>'+label+(isSet?' ✓':'')+'</span></button>';
+}
 function startDiagram(s,p,projection){
- const a=s.ends.committee,b=s.ends.pin,f=C.line(a,b,p);
- const x0=57,x1=273,y0=68;
+ const a=s.ends.pin,b=s.ends.committee,f=C.line(a,b,p),x0=35,x1=295,y0=37;
  const lineStyle=a&&b?'sf-start-line':'sf-start-line sf-start-unset';
- const end=(key,x,label,set)=>'<g class="sf-end-tap'+(set?' is-set':'')+'" role="button" tabindex="0" data-act="'+key+'" aria-label="'+(set?'Repointer ':'Pointer ')+label+'"><rect x="'+(x-51)+'" y="12" width="102" height="51" rx="9"/><text x="'+x+'" y="36" text-anchor="middle">'+label+(set?' ✓':'')+'</text><circle cx="'+x+'" cy="'+y0+'" r="7"/><rect class="sf-end-hit" x="'+(x-51)+'" y="8" width="102" height="76" rx="9"/></g>';
  let boat='';
  if(f){
-  const at=x0+(x1-x0)*f.along/f.length,x=Math.min(315,Math.max(15,at)),y=y0+Math.sign(f.across)*Math.min(49,16+Math.log1p(Math.abs(f.across))*8);
-  const rel=C.offset(a,b),d=Number.isFinite(p.heading)?p.heading*Math.PI/180-Math.atan2(rel.x,rel.y):0;
-  const rotation=Math.atan2(Math.cos(d),Math.sin(d))*180/Math.PI;
-  const aim=projection?.status==='crossing'?x0+(x1-x0)*projection.target/f.length:null;
+  const at=x0+(x1-x0)*f.along/f.length,x=Math.min(315,Math.max(15,at)),y=y0+Math.sign(f.across)*Math.min(25,6+Math.log1p(Math.abs(f.across))*4);
+  const rel=C.offset(a,b),d=Number.isFinite(p.heading)?p.heading*Math.PI/180-Math.atan2(rel.x,rel.y):null;
+  const rotation=d===null?null:Math.atan2(Math.cos(d),Math.sin(d))*180/Math.PI;
+  const aim=projection?.status==='crossing'?x0+(x1-x0)*(1-projection.target/f.length):null;
   if(aim!=null)boat+='<path class="sf-offset" d="M'+x+' '+y+'L'+aim+' '+y0+'"/><circle class="sf-aim" cx="'+aim+'" cy="'+y0+'" r="3.5"/>';
-  boat+='<circle class="sf-halo" cx="'+x+'" cy="'+y+'" r="10"/><path class="sf-boat" transform="translate('+x+' '+y+') rotate('+rotation+')" d="M0 -8L-5 6L0 3L5 6Z"/>';
+  boat+='<circle class="sf-halo" cx="'+x+'" cy="'+y+'" r="10"/>'+(rotation===null?'<circle class="sf-boat" cx="'+x+'" cy="'+y+'" r="5"/>':'<path class="sf-boat" transform="translate('+x+' '+y+') rotate('+rotation+')" d="M0 -8L-5 6L0 3L5 6Z"/>');
  }
- return '<svg class="sf-start-sketch" viewBox="0 0 330 126" role="group" aria-label="Ligne de départ, schéma non à l’échelle"><path class="'+lineStyle+'" d="M'+x0+' '+y0+'H'+x1+'"/>'+boat+end('committee',x0,'Comité',a)+end('pin',x1,'Bouée',b)+'</svg>';
+ return '<svg class="sf-start-sketch sf-start-diagram" viewBox="0 0 330 74" role="img" aria-label="Schéma de départ, bouée à gauche et comité à droite"><path class="'+lineStyle+'" d="M'+x0+' '+y0+'H'+x1+'"/><circle class="sf-end" cx="'+x0+'" cy="'+y0+'" r="4"/><circle class="sf-end" cx="'+x1+'" cy="'+y0+'" r="4"/>'+boat+'</svg>';
 }
 function crossingPanel(proj,remaining){
  const d=proj?.status!=='missing'&&Number.isFinite(proj?.distance)?met(proj.distance):'—';
@@ -162,16 +163,16 @@ function crossingPanel(proj,remaining){
  const explanation=(!proj||proj.status==='missing')?'Pointe les deux extrémités et attends le GPS.':proj.status==='no-course'?'Il faut avancer pour estimer la route.':proj.status==='parallel'?'Ta route longe la ligne.':proj.status==='away'?'Ta route ne va pas vers la ligne.':proj.status==='outside'?'Ta route passe en dehors des deux extrémités.':met(proj.travel)+' à parcourir sur ta route actuelle.';
  let status='';const timing=C.startTiming(proj,remaining);
  if(timing){const n=Math.max(1,Math.round(Math.abs(timing.spare)));
-  if(timing.status==='go')status='<div class="sf-go sf-go-now"><strong>GO estimé</strong><small>Garde ce cap et cette vitesse</small></div>';
-  if(timing.status==='early')status='<div class="sf-go"><strong>≈ '+n+' s avant le top</strong><small>À ce cap et à cette vitesse</small></div>';
-  if(timing.status==='late')status='<div class="sf-go"><strong>≈ '+n+' s après le top</strong><small>À ce cap et à cette vitesse</small></div>';
-  if(timing.status==='uncertain')status='<div class="sf-go"><strong>Pas de GO fiable</strong><small>'+(proj.nearEnd?'Passage trop près d’une extrémité':'Précision GPS insuffisante pour le top')+'</small></div>';
+  if(timing.status==='go')status='<div class="sf-go sf-go-now"><strong>À l’heure</strong><small>Estimation · garde ce cap et cette vitesse</small></div>';
+  if(timing.status==='early')status='<div class="sf-go"><strong>En avance</strong><small>≈ '+n+' s avant le top</small></div>';
+  if(timing.status==='late')status='<div class="sf-go"><strong>En retard</strong><small>≈ '+n+' s après le top</small></div>';
+  if(timing.status==='uncertain')status='<div class="sf-go"><strong>Estimation indisponible</strong><small>'+(proj.nearEnd?'Passage trop près d’une extrémité':'Précision GPS insuffisante pour le top')+'</small></div>';
  }
  return '<div class="sf-approach"><div><small>Distance à la ligne</small><b>'+d+'</b></div><div><small>Pour couper la ligne</small><b>'+(cross?'≈ '+timeText(Math.max(1,Math.round(proj.seconds))):'—')+'</b></div></div><p class="sf-sub">'+explanation+'</p>'+status;
 }
 function nextSummary(s,p){
  const points=s?.course?.points??[];const point=points[s?.leg??0];const r=C.range(p,point);
- if(!point)return '<p class="sf-sub">'+(points.length?'Toutes les marques ont été notées.':'Aucun parcours. Choisis-le dans ☰ → Choisir le parcours.')+'</p>';
+ if(!point)return '<p class="sf-sub">'+(points.length?'Toutes les marques ont été notées.':'Aucun parcours. Choisis-le avec le bouton Régate.')+'</p>';
  return '<div class="sf-leg"><div><small>'+esc(point.name)+'</small><b>'+(r?met(r.meters):'—')+'</b></div><div><small>Direction GPS</small><b>'+(r?angleText(r.bearing):'—')+'</b></div></div>';
 }
 function mapPiece(s,full=false,editing=false){
@@ -206,7 +207,9 @@ function renderPanel(s,m,p){
  const nav=H.active,projection=C.predictCrossing(s.ends.committee,s.ends.pin,p,nav?.currentSpeedKn,p?.heading);
  const tick=C.left(s.startAt),running=s.phase==='countdown';
  return '<div class="sf-title"><b>Pré-départ · M'+(s.roundNumber||1)+'</b><span>'+ (s.ends.committee&&s.ends.pin?'Ligne pointée':'Touche Comité et Bouée')+'</span></div>'+
- '<div class="sf-timer">'+timeText(running?tick:s.duration)+'</div>'+startDiagram(s,p,projection)+
+ '<div class="sf-start-face"><div class="sf-timer" aria-label="Temps avant le départ">'+timeText(running?tick:s.duration)+'</div><button class="sf-start-map" type="button" data-act="map" aria-label="Agrandir la carte">⤢</button>'+
+ startEndButton('pin','Bouée',s.ends.pin,'M4 20h16m-6 0v-6a2 2 0 0 0-4 0v6m2-8V5m-2 0h4')+
+ startEndButton('committee','Comité',s.ends.committee,'M3 15h18l-3 5H6zm9 0V4m0 1h7l-4 3 4 3h-7')+startDiagram(s,p,projection)+'</div>'+
  crossingPanel(projection,running?Math.max(0,(s.startAt-Date.now())/1000):null)+
  '<div class="sf-row sf-start-actions">'+(running?'<button data-act="sync" class="sf-primary" type="button">Recaler</button><button data-act="reset" type="button">Arrêter</button>':'<label class="sf-sr" for="sf-duration">Durée du chrono</label><select id="sf-duration"><option value="300"'+(s.duration===300?' selected':'')+'>5 min</option><option value="240"'+(s.duration===240?' selected':'')+'>4 min</option><option value="180"'+(s.duration===180?' selected':'')+'>3 min</option><option value="120"'+(s.duration===120?' selected':'')+'>2 min</option><option value="60"'+(s.duration===60?' selected':'')+'>1 min</option></select><button data-act="start" class="sf-primary" type="button">Lancer le chrono</button>')+'</div>'+
  '<div class="sf-row sf-secondary">'+(audio.supported?'<button data-act="audio" type="button">Tester le son</button>':'')+(undo?'<button data-act="undo" type="button">Annuler le pointage</button>':'')+
@@ -235,18 +238,17 @@ function paint(force=false){
  }
  if($('sf-map-dialog').open){
   $('sf-map-top').textContent=(p?Number(n.currentSpeedKn||0).toFixed(1)+' nd':'— nd')+' · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  const gpsUp=orientation==='gps'&&!overview;
+  const gpsUp=orientation==='gps'&&!overview&&!mapFree;
   const h=gpsUp&&p&&Number(n.currentSpeedKn)>=1&&Number.isFinite(p.heading)?p.heading:null;
   rotation=h??0;
-  $('sf-map-orient').textContent=overview&&orientation==='gps'?'Nord · vue large':!gpsUp?'Nord ↑':h===null?'Axe GPS · attente':'Axe GPS ↑';
+  $('sf-map-orient').textContent=!gpsUp?'Nord ↑':h===null?'Axe GPS · attente':'Axe GPS ↑';
   $('sf-map-orient').setAttribute('aria-pressed',String(gpsUp));
   const wind=$('sf-wind-indicator');
   wind.hidden=!sim;wind.style.setProperty('--sf-wind-angle',(simWind+180-rotation)+'deg');
   wind.setAttribute('aria-label','Vent venant de '+simWind+' degrés');
-  const k=JSON.stringify([n.id,p?.timestamp,rotation,overview,zoom,sim,simWind,s?.course?.id,s?.leg,s?.ends,mapLayer,photoStatus,navigator.onLine]);
+  const k=JSON.stringify([n.id,p?.timestamp,rotation,overview,mapFree,zoom,sim,simWind,s?.course?.id,s?.leg,s?.ends,mapLayer,photoStatus,navigator.onLine]);
   if(force||k!==lastMapKey){
-   if(mapLayer!=='schematic')paintPhoto(s,n,p,h);
-   else $('sf-map').innerHTML=mapPiece(s,true);
+   paintPhoto(s,n,p,h);
    lastMapKey=k;
   }
   const msg={live:mapLayer==='plan'?'Plan IGN':'Photo IGN',loading:'IGN en chargement','preview-loading':'Aperçu IGN · chargement','preview':'Aperçu IGN hors ligne',unavailable:'IGN indisponible · schéma GPS'};
@@ -260,9 +262,9 @@ panel.addEventListener('change',e=>{if(e.target.id==='sf-duration'){const s=stat
 panel.addEventListener('pointerdown',e=>{if(e.target.closest('[data-act]'))touchUntil=Date.now()+1400;});
 panel.addEventListener('pointercancel',()=>{touchUntil=0;});
 panel.addEventListener('pointerup',()=>{touchUntil=Math.min(touchUntil,Date.now()+100);});
-panel.addEventListener('keydown',e=>{const target=e.target.closest('g[data-act]');if(target&&(e.key==='Enter'||e.key===' ')){e.preventDefault();target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
 panel.addEventListener('click',e=>{const act=e.target.closest('[data-act]')?.dataset.act;touchUntil=0;const s=state();
  if(act==='demo'){demo.next();lastKey='';paint(true);}
+ if(act==='map'){openMap();return;}
  if(!s)return;
  if(act==='committee'||act==='pin')pointEnd(act);
  else if(act==='audio'){audio.test().then(ok=>{audioHint=ok?'Bip de test envoyé. Si tu ne l’entends pas, vérifie le volume de l’iPhone.':'Son indisponible dans ce navigateur.';paint(true);});}
@@ -290,11 +292,9 @@ function paintMini(s,n,p){
  }
  const k=JSON.stringify([n.id,p?.timestamp,s?.leg,s?.course?.id,s?.ends,mapLayer,navigator.onLine]);
  if(k===miniKey)return;
- host.classList.toggle('sf-show-fallback',mapLayer==='schematic'||miniStatus==='unavailable');
- let fallback=host.querySelector('.sf-map-fallback');if(!fallback){fallback=document.createElement('div');fallback.className='sf-map-fallback';host.append(fallback);}
- if(mapLayer==='schematic'||miniStatus==='unavailable')fallback.innerHTML=mapPiece(s);
+ host.classList.remove('sf-show-fallback');
  $('sf-mini-caption').textContent=mapLayer==='schematic'?'Schéma GPS':miniStatus==='unavailable'?'IGN indisponible · Schéma GPS':demo?'Démo · Rade de Brest':p?'': 'Aperçu Brest · GPS en attente';
- if(mapLayer!=='schematic')mini.refresh({...mapData(s,n,p),kind:mapLayer,follow:C.ok(p)});
+ mini.refresh({...mapData(s,n,p),kind:mapLayer,follow:C.ok(p)});
  miniKey=k;
 }
 function paintPhoto(s,n,p,h){
@@ -302,28 +302,31 @@ function paintPhoto(s,n,p,h){
  if(!photo){
   host.innerHTML='<div class="sf-aerial-inner"></div>';host.classList.add('sf-aerial');
   photo=window.SpeedFeetPhoto.create(host.firstElementChild,(status)=>queueMicrotask(()=>{
-    if(!$('sf-map-dialog').open||mapLayer==='schematic'||photoStatus===status)return;
-    photoStatus=status;host.classList.toggle('sf-show-fallback',status==='unavailable');lastMapKey='';paint();
-  }));
+    if(!$('sf-map-dialog').open||photoStatus===status)return;
+    photoStatus=status;lastMapKey='';paint();
+  }),{onExplore:()=>{mapFree=true;overview=true;lastMapKey='';paint();}});
   if(!photo){photoStatus='unavailable';host.innerHTML=mapPiece(s,true);return;}
   photoFit=true;
  }
- let fallback=host.querySelector('.sf-map-fallback');if(!fallback){fallback=document.createElement('div');fallback.className='sf-map-fallback';host.append(fallback);}
- host.classList.toggle('sf-show-fallback',photoStatus==='unavailable');
- if(photoStatus==='unavailable')fallback.innerHTML=mapPiece(s,true);
- photo.refresh({...mapData(s,n,p),simWind:sim?simWind:null,kind:mapLayer,rotation:h??0,overview,follow:orientation==='gps'&&!overview&&C.ok(p)},photoFit);
+ photo.refresh({...mapData(s,n,p),simWind:sim?simWind:null,kind:mapLayer,rotation:h??0,overview,follow:orientation==='gps'&&!overview&&!mapFree&&C.ok(p)},photoFit);
  photoFit=false;
 }
-function openMap(){if(!nav())return;overview=false;photoStatus='';$('sf-map-dialog').showModal();paint(true);}
-carto.addEventListener('click',openMap);$('sf-mini-open').onclick=openMap;
+function openMap(){
+ if(!nav()||$('sf-map-dialog').open)return;
+ overview=true;mapFree=false;zoom=1;photoStatus='';$('sf-map-dialog').showModal();paint(true);
+}
+carto.addEventListener('click',()=>{if(!nav())return;if(phase(state())==='balade')modeSwitch();else openCourses();});
+$('sf-mini-open').onclick=openMap;
 $('sf-close-map').onclick=()=>$('sf-map-dialog').close();
 $('sf-map-dialog').addEventListener('close',()=>{stopPhoto();lastMapKey='';miniKey='';paint(true);});
-$('sf-map-layer').onchange=e=>{mapLayer=e.target.value;photoStatus='';photoFit=true;miniKey='';if(mapLayer==='schematic'){stopPhoto();$('sf-map').classList.remove('sf-show-fallback');}paint(true);};
+$('sf-map-layer').onchange=e=>{mapLayer=e.target.value;photoStatus='';lastMapKey='';miniKey='';paint(true);};
 for(const name of ['online','offline'])window.addEventListener(name,()=>{photo?.retry();mini?.retry();lastMapKey=miniKey='';paint(true);});
 $('sf-map-plus').onclick=()=>{if(photo)photo.zoom(1);else{zoom=Math.min(5,zoom*1.35);paint(true);}};
 $('sf-map-minus').onclick=()=>{if(photo)photo.zoom(-1);else{zoom=Math.max(.35,zoom/1.35);paint(true);}};
-$('sf-map-wide').onclick=()=>{overview=true;zoom=1;photoFit=true;paint(true);};
-$('sf-map-orient').onclick=()=>{orientation=overview&&orientation==='gps'?'gps':orientation==='north'?'gps':'north';overview=false;photoFit=true;persistPrefs();paint(true);};
+$('sf-map-wide').onclick=()=>{overview=true;mapFree=false;zoom=1;photo?.reset();photoFit=true;paint(true);};
+$('sf-map-orient').onclick=()=>{const wasFollowing=orientation==='gps'&&!overview&&!mapFree;
+ orientation=wasFollowing?'north':'gps';overview=false;mapFree=false;photo?.reset();photoFit=true;persistPrefs();paint(true);
+};
 $('sf-plan').onclick=()=>{const editor=$('sf-plan-editor');editor.hidden=!editor.hidden;$('sf-plan').setAttribute('aria-expanded',String(!editor.hidden));};
 $('sf-wind-show').onchange=e=>{sim=e.target.checked;paint(true);};
 $('sf-plan-input').oninput=e=>{const v=e.target.valueAsNumber;if(Number.isInteger(v)&&v>=0&&v<=359){simWind=v;sim=true;$('sf-wind-show').checked=true;paint(true);}};
@@ -349,7 +352,8 @@ function editCourse(copy){draft={points:copy?.points.map(x=>({...x}))??[]};$('sf
 function draftAdd(p){if(!draft||!C.ok(p)||draft.points.length>=40){$('sf-course-msg').textContent='Coordonnées non valides (40 marques maximum).';return;}
  draft.points.push({latitude:p.latitude,longitude:p.longitude,name:'Bouée '+(draft.points.length+1)});$('sf-course-msg').textContent='';editorDraw();
 }
-$('sf-courses').onclick=()=>{H.closeMenus();draft=null;editorDraw();renderCourses();$('sf-course-msg').textContent='';$('sf-course-dialog').showModal();};
+function openCourses(){H.closeMenus();draft=null;editorDraw();renderCourses();$('sf-course-msg').textContent='';$('sf-course-dialog').showModal();}
+$('sf-courses').onclick=openCourses;
 $('sf-close-course').onclick=()=>$('sf-course-dialog').close();
 $('sf-course-use').onclick=()=>{const c=courses.find(x=>x.id===$('sf-course-select').value);if(c)setRoute(c);else $('sf-course-msg').textContent='Choisis un parcours dans la liste.';};
 $('sf-course-none').onclick=()=>setRoute(null);

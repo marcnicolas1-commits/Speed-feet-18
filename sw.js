@@ -1,5 +1,5 @@
-const CACHE='speedfeet-beta-regate-3407';
-const CORE=['./','./index.html','./styles.css?v=3407','./regatta.css?v=3407','./regatta-core.js?v=3407','./regatta-demo.js?v=3407','./regatta.js?v=3407','./regatta-audio.js?v=3407','./regatta-photo.js?v=3407','./demo-rade-ign.jpg?v=3407','./vendor/leaflet/leaflet.js?v=3407','./vendor/leaflet/leaflet.css?v=3407','./navigation-store.js?v=3407','./app.js?v=3407','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='speedfeet-beta-regate-3408';
+const CORE=['./','./index.html','./styles.css?v=3408','./regatta.css?v=3408','./regatta-core.js?v=3408','./regatta-demo.js?v=3408','./regatta.js?v=3408','./regatta-audio.js?v=3408','./regatta-photo.js?v=3408','./demo-rade-ign.jpg?v=3408','./vendor/leaflet/leaflet.js?v=3408','./vendor/leaflet/leaflet.css?v=3408','./navigation-store.js?v=3408','./app.js?v=3408','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 const coreURLs=new Set(CORE.map(x=>new URL(x,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(list=>Promise.all(list.filter(k=>k.startsWith('speedfeet-beta-regate-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
