@@ -1,4 +1,4 @@
-# SpeedFeet Analyzer · Bêta régate 4
+# SpeedFeet Analyzer · Bêta régate 5
 
 Branche de test séparée. Ne pas déployer cette branche sur la production stable.
 
@@ -6,14 +6,16 @@ Branche de test séparée. Ne pas déployer cette branche sur la production stab
 - **Comité** et **Bouée** capturent le dernier point GPS récent à ±15 m ou mieux. L’estimation de la distance dépend de la précision du téléphone et des deux pointages ; elle ne constitue pas un jugement officiel du départ. Le dessin indique la position de part et d’autre sans demander de choisir un côté.
 - Lance ou recale le chrono au signal. La commande **Recaler** cale la minute restante la plus proche, avec un minimum d’une minute. Après zéro le carré revient au schéma de course. Bips : minutes entières, 50/40/30/20 s, 15 à 8 s, doubles de 7 à 1 s puis un signal long à zéro. Utilise Tester le son avant la régate et laisse l’écran ouvert.
 - **Carto → Parcours** sélectionne ou crée le parcours à tout moment. Les marques peuvent être ajoutées par coordonnées, GPS ou tap sur le schéma (brouillon, vérifier les coordonnées). Une modification se fait dans une copie ; elle ne touche pas à la ligne ni au chrono. Le prochain passage se valide manuellement.
-- Le vent simulé en Carto n’influence ni le journal ni les cibles. Le schéma est hors ligne, sans carte marine. Carto → Photo IGN ajoute une orthophoto en ligne (IGN, BD ORTHO®, Licence Ouverte), avec repli sur le schéma. La première ouverture en ligne installe les fichiers de l’appli. Le fond satellite de l’historique existant reste un service externe.
+- Le vent simulé en Carto n’influence ni le journal ni les cibles. Le schéma est hors ligne, sans carte marine. Carto affiche par défaut la photo IGN en ligne, avec choix Plan IGN ou Schéma GPS. Dans la rade de Brest, l’appli peut afficher l’aperçu local IGN · BD ORTHO®, Licence Ouverte ; hors de cette zone elle se replie sur le schéma si les tuiles manquent. La première ouverture en ligne installe les fichiers de l’appli. Le fond satellite de l’historique existant reste un service externe.
 - **Micro (essai)** est une option dépendante du navigateur, uniquement en pré-départ au premier plan. La reconnaissance peut utiliser le service vocal du navigateur. Les deux commandes restreintes « SpeedFeet, pointe comité/bouée » sont expérimentales. Les boutons restent la méthode principale. Aucun modèle GPT ni aucune clé API n’est intégré à cette bêta.
 - **Essayer avec un GPS simulé** démarre une instance de démonstration isolée ; les sorties et parcours de démo sont distincts des données réelles de la bêta.
-- La version bêta utilise un autre site ; aucune migration automatique de l’historique de production. Les parcours personnalisés restent locaux à cet appareil.
+- La version bêta utilise un autre site ; aucune migration automatique de l’historique de production. Les parcours personnalisés restent locaux à cet appareil. Les deux parcours de démo en rade de Brest et la ligne sont fictifs, pas des indications de navigation. Aperçu local : IGN BD ORTHO® en EPSG:3857, emprise géographique 48.252 à 48.420 N et -4.547 à -4.375 E, récupéré via data.geopf.fr.
 
 - Après une course, **Marqueur → Finir cette manche** archive la manche dans la sortie et revient au pré-départ sans quitter le mode Régate. Ligne et parcours restent visibles ; un nouveau tap sur Comité ou Bouée repointe seulement cette extrémité.
 
 - Pointe ou repointe les extrémités directement dans le dessin. **Pour couper la ligne** projette le cap et la vitesse GPS sur le segment, pas sur ses prolongements. Le GO reste indicatif : uniquement à l’heure ou jusqu’à 3 s après le top estimé, et masqué si le GPS, l’angle ou la marge aux extrémités sont insuffisants.
+
+- Sur Sites, le fond en direct passe par le relais borné du Worker (uniquement les tuiles photo ou plan IGN). Le script `node scripts/build-sites-worker.mjs dist/server/index.js` crée cette version.
 
 ## Vérifications
 `node tests/regatta-core.cjs` (géométrie, chrono, qualité du GPS, validation des parcours). `node tests/regatta-audio.cjs` (cadence, synthèse et dédoublonnage des signaux).

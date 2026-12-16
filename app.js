@@ -1,9 +1,9 @@
 (() => {
     "use strict";
 
-    const APP_VERSION = "3.4.0-beta.4";
+    const APP_VERSION = "3.4.0-beta.5";
 
-    const sfStorageKey = key => window.SpeedFeetDemo ? "demo_" + key : key;
+    const sfStorageKey = key => window.SpeedFeetDemo ? "demo_brest_" + key : key;
     const STORAGE_KEYS = {
         settings: sfStorageKey("speedfeet_settings"),
         preparation: sfStorageKey("speedfeet_preparation"),
@@ -199,7 +199,7 @@
         }
     }
 
-    const navigationStore = new NavigationStore(window.SpeedFeetDemo ? "speedfeet-demo-navigation-v1" : undefined);
+    const navigationStore = new NavigationStore(window.SpeedFeetDemo ? "speedfeet-demo-brest-navigation-v1" : undefined);
     let storageReady = false;
     let finalizing = false;
     let finalizationFailed = false;

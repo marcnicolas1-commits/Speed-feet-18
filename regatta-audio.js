@@ -12,12 +12,12 @@ function make(scope){
  let ac=null,lastDeadline=null,lastSecond=null,muted=false;
  function play(kind){
   if(!kind||!ac||ac.state!=='running'||muted)return false;
-  const pulses=kind==='start'?[[0,.40,1250]]:kind==='double'?[[0,.08,1040],[.15,.08,1040]]:[[0,.11,960]];
+  const pulses=kind==='start'?[[0,.48,1250]]:kind==='double'?[[0,.115,1210],[.18,.115,1210]]:[[0,.18,1080]];
   for(const [delay,length,hz] of pulses){
     const t=ac.currentTime+.015+delay,osc=ac.createOscillator(),gain=ac.createGain();
-    osc.type='sine';osc.frequency.value=hz;
-    gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.24,t+.010);
-    gain.gain.exponentialRampToValueAtTime(.001,t+length);
+    osc.type='triangle';osc.frequency.value=hz;
+    gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.76,t+.008);
+    gain.gain.setValueAtTime(.76,t+length*.72);gain.gain.exponentialRampToValueAtTime(.001,t+length);
     osc.connect(gain);gain.connect(ac.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();};
     osc.start(t);osc.stop(t+length+.01);
   }
