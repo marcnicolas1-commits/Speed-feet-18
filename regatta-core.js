@@ -49,5 +49,22 @@ function finishRound(r, at=new Date().toISOString()){
  r.roundNumber=n+1;r.phase='ready';r.startAt=null;r.leg=0;
  return round;
 }
-return {ok,offset,position,line,range,angle,left,nearestMinute,fix,cleanCourse,finishRound,predictCrossing,startTiming};
+// Two distinct reliable fixes wholly inside the radius, after being seen outside it.
+function proximity(previous,p,target,radius,now=Date.now()){
+ const state={...previous};
+ const result=advance=>({state,advance});
+ if(!fix(p,now,Math.min(15,radius/2))||!ok(target)){
+   state.hits=0;state.insideAt=null;return result(false);
+ }
+ const at=Date.parse(p.timestamp);
+ if(Number.isFinite(state.at)&&at<=state.at)return result(false);
+ state.at=at;
+ const d=range(p,target).meters;
+ if(d-p.accuracy>radius){state.armed=true;state.hits=0;state.insideAt=null;return result(false);}
+ if(!state.armed||d+p.accuracy>radius){state.hits=0;state.insideAt=null;return result(false);}
+ state.hits=state.insideAt!=null&&at-state.insideAt<=5000?(state.hits||0)+1:1;
+ state.insideAt=at;
+ return result(state.hits>=2);
+}
+return {proximity,ok,offset,position,line,range,angle,left,nearestMinute,fix,cleanCourse,finishRound,predictCrossing,startTiming};
 });

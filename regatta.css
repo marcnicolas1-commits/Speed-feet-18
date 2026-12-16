@@ -78,3 +78,43 @@
 
 #sf-map-dialog>main{width:100%;max-width:none;min-width:0;margin:0;padding:0}
 #sf-map-dialog .sf-map-tools{padding-bottom:0}
+
+/* Bêta 6 : la carte occupe le viewport ; les commandes passent au-dessus. */
+.sf-empty,#sf-mini-shell[hidden],.sf-menu-extra[hidden],#sf-next-row[hidden],.sf-wind-arrows[hidden]{display:none!important}
+#sf-map-dialog{overflow:hidden;padding:0;border:0;gap:0;isolation:isolate}
+#sf-map-dialog #sf-map{position:absolute;inset:0;border-radius:0;z-index:0}
+#sf-map-dialog #sf-map>svg,#sf-map-dialog .sf-map-fallback>svg{width:100%;height:100%;max-height:none;border:0;border-radius:0}
+#sf-map-dialog>header,#sf-map-dialog>aside,#sf-map-dialog>.sf-map-tools{position:absolute;z-index:4}
+#sf-map-dialog>header{top:max(9px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));pointer-events:none}
+#sf-map-dialog>header>*{pointer-events:auto}
+#sf-map-dialog button,#sf-map-dialog select,#sf-map-top,#sf-map-caption,#sf-plan-editor{background:#091e2fee;color:#f1f8ff;box-shadow:0 2px 8px #0006}
+#sf-map-top{padding:10px 11px;border:1px solid #6d8ca6;border-radius:10px}
+#sf-map-dialog>.sf-map-tools{right:max(10px,env(safe-area-inset-right));bottom:calc(120px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,44px);justify-content:end}
+#sf-map-wide{grid-column:span 2}
+#sf-map-dialog>aside{bottom:calc(22px + env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 112px);pointer-events:none}
+#sf-map-dialog>aside>*{pointer-events:auto}
+.sf-map-foot{display:flex;align-items:center;gap:6px;justify-self:start}
+#sf-map-caption{padding:4px 6px;border-radius:4px;font-size:10px;width:fit-content}
+#sf-plan-editor{padding:9px;border:1px solid #577991;border-radius:9px}
+#sf-plan-editor label{display:flex;align-items:center;gap:3px;white-space:nowrap}
+#sf-plan-editor input[type=checkbox],.sf-dialog input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:#62baff}
+#sf-map-dialog .sf-map-credit{bottom:env(safe-area-inset-bottom)}
+#sf-mini-shell{position:relative;height:clamp(225px,39dvh,480px);width:100%;overflow:hidden;border:1px solid var(--sf-border);border-radius:13px;margin:0;padding:0;background:#10293e}
+#sf-mini-map{position:absolute;inset:0;overflow:hidden}
+#sf-mini-open{position:absolute;z-index:3;top:8px;right:8px;display:grid;place-items:center;width:44px;height:44px;background:#091e2fee;color:white;border:1px solid #60819d;border-radius:10px;font-size:22px}
+#sf-mini-caption{position:absolute;z-index:3;left:8px;bottom:8px;font-size:10px;pointer-events:none}
+#sf-mini-caption:not(:empty){background:#091e2fee;color:white;border-radius:4px;padding:4px 5px}
+.sf-map-bearing.leaflet-container{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(calc(0deg - var(--sf-bearing,0deg)));width:100%;height:100%;background:#10293e}
+.sf-photo-label span,.sf-photo-angle span{display:inline-block;transform:rotate(var(--sf-counter-bearing,0deg))}
+.sf-aerial-inner{min-height:0;overflow:hidden}
+.sf-map-credit{position:absolute;z-index:6;bottom:1px;right:2px;padding:1px 3px;border-radius:3px;background:#081e2eee;color:#e8f4ff;font-size:9px;white-space:nowrap}
+.sf-map-credit a{color:inherit;text-decoration:underline}
+.sf-map-credit:empty{display:none}
+.sf-map-fallback{display:none;position:absolute;inset:0}
+.sf-show-fallback .sf-aerial-inner{visibility:hidden}
+.sf-show-fallback .sf-map-fallback{display:grid;place-items:center}
+.sf-wind-arrows{position:absolute;inset:0;z-index:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));grid-auto-rows:59px;justify-items:center;align-items:center;overflow:hidden;pointer-events:none}
+.sf-wind-arrows svg{width:23px;height:23px;transform:rotate(var(--sf-wind-angle));fill:none;stroke:#e5fff7;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.72;filter:drop-shadow(0 1px 2px #09282b)}
+.sf-wind-arrows svg:nth-child(3n){opacity:.46}
+.sf-dialog .sf-checkbox{display:flex;align-items:center;gap:8px}
+.sf-menu-extra{margin-top:3px}

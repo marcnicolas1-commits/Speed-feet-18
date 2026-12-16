@@ -38,3 +38,20 @@ assert.equal(c.predictCrossing(fA,fB,fP,0,0).status,'no-course');
 const endThreat=c.predictCrossing(fA,fB,{...c.position(a,1,-38),accuracy:3},4,0);
 assert.equal(c.startTiming(endThreat,endThreat.seconds).status,'uncertain');
 console.log('Pass: intersection de la ligne finie, hors axe, départ tôt/tard et GO prudent');
+
+{
+ const {proximity,position}=require('../regatta-core.js');
+ const m={latitude:48.334,longitude:-4.470},t=Date.now();
+ const q=(east,dt,accuracy=4)=>({...position(m,east,0),timestamp:new Date(t+dt).toISOString(),accuracy});
+ let p={};
+ const feed=(east,dt,a)=>{const r=proximity(p,q(east,dt,a),m,30,t+dt);p=r.state;return r.advance;};
+ assert.equal(feed(10,0),false,'do not skip a mark when starting inside');
+ assert.equal(feed(55,1000),false,'arm outside');
+ assert.equal(feed(27,2000),false,'GPS error area touches outside');
+ assert.equal(feed(12,3000,25),false,'reject inaccurate fix');
+ assert.equal(feed(12,4000),false,'first unique fix');
+ assert.equal(feed(12,4000),false,'same fix is not a second sample');
+ assert.equal(feed(11,5000),true,'second unique fix advances');
+ assert.equal(proximity({},q(12,0),m,30,t+7000).advance,false,'stale fix is rejected');
+ console.log('Pass: automatic waypoint proximity with error margin and independent fixes');
+}
