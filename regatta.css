@@ -138,3 +138,32 @@
 .sf-start-face .sf-start-line{stroke-width:1.5}
 .sf-approach b{font-size:clamp(21px,6.5vw,32px);line-height:1}
 .sf-go strong{font-size:clamp(16px,4.7vw,21px)}
+
+/* Le fond et les panes Leaflet restent sous les commandes sur iOS. */
+#sf-mini-shell{isolation:isolate}
+#sf-mini-map{isolation:isolate;z-index:0;transform:translateZ(0)}
+#sf-mini-open{z-index:10;min-width:44px;width:auto;display:flex;align-items:center;gap:4px;padding:0 10px;font-weight:800}
+#sf-mini-open span{font-size:11px}
+#sf-mini-caption{z-index:6}
+.sf-layout-grip[hidden],.sf-wind-guide[hidden],.sf-wind-hint[hidden],#sf-hide-wind[hidden]{display:none!important}
+.sf-layout-grip{position:relative;min-height:44px;margin:-6px 0 0;width:100%;border:0;border-radius:8px;touch-action:none;background:#0d2435;color:#b9daef;font-weight:750;font-size:12px;cursor:ns-resize}
+#navigationPage[data-sf-layout="instruments"] #sf-mini-shell{height:clamp(128px,24dvh,255px)}
+#navigationPage[data-sf-layout="instruments"] .navTopMetrics .navSpeedHero,#navigationPage[data-sf-layout="instruments"] .navTopMetrics .sf-heading{min-height:103px}
+#navigationPage[data-sf-layout="instruments"] .navTopMetrics .navSpeedHero strong{font-size:clamp(39px,12vw,70px)}
+#navigationPage[data-sf-layout="instruments"] .navTopMetrics .sf-heading strong{font-size:clamp(34px,10vw,62px)}
+#sf-map-dialog>header{width:auto;min-width:0;max-width:none;box-sizing:border-box}
+#sf-map-dialog #sf-map-orient{max-width:42vw;white-space:normal}
+#sf-map-dialog>.sf-map-tools{width:max-content;margin:0}
+#sf-map-dialog .sf-wind-indicator{position:absolute;inset:auto;top:50%;right:max(10px,env(safe-area-inset-right));z-index:5;display:grid;place-items:center;gap:2px;min-width:55px;min-height:59px;width:auto;height:auto;transform:translateY(-50%);border-radius:11px;padding:4px 7px;background:#10293ce6;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.sf-wind-indicator #sf-wind-value{font-size:10px;font-weight:760;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sf-wind-indicator svg{width:37px;height:37px;transform:rotate(var(--sf-wind-angle));fill:none;stroke:#e3fff4;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #0b2333);pointer-events:none}
+.sf-wind-indicator:not(.sf-wind-set) svg{opacity:.52}
+#sf-map-dialog .sf-wind-editing{border-color:#82e7c7}
+.sf-wind-guide{position:absolute;z-index:3;transform:translate(-50%,-50%);width:98px;height:98px;border-radius:50%;border:1px dashed #d2fff3bb;box-shadow:0 0 0 4px #06223565;pointer-events:none}
+.sf-wind-hint{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(50% + 37px);z-index:6;display:grid;gap:3px;max-width:192px;padding:6px 8px;border-radius:8px;background:#0b2238ed;color:white;font-size:11px}
+#sf-map-dialog .sf-wind-hint button{min-height:35px;font-size:11px;padding:3px 6px}
+
+.sf-start-face .sf-start-point:not(.sf-pointed){background:#441b27;border-color:#e77686;color:#ffd9df}
+.sf-start-face .sf-start-point.sf-pointed{background:#123b2d;border-color:#6ce3a2;color:#deffea}
+.sf-start-face .sf-start-diagram{height:clamp(74px,20vw,108px)}
+.sf-approach b{font-size:clamp(25px,7vw,37px)}

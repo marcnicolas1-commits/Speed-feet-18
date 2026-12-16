@@ -3,8 +3,9 @@
 function cue(seconds){
  if(!Number.isInteger(seconds)||seconds<0)return null;
  if(seconds===0)return 'start';
+ if(seconds<=5)return 'triple';
  if(seconds<=10)return 'double';
- if(seconds<=25||(seconds<60&&seconds%10===0)||(seconds>=60&&seconds%60===0))return 'short';
+ if(seconds<=20||(seconds<60&&seconds%10===0)||(seconds>=60&&seconds%60===0))return 'short';
  return null;
 }
 function make(scope){
@@ -12,12 +13,12 @@ function make(scope){
  let ac=null,lastDeadline=null,lastSecond=null,muted=false;
  function play(kind){
   if(!kind||!ac||ac.state!=='running'||muted)return false;
-  const pulses=kind==='start'?[[0,1.15,1480]]:kind==='double'?[[0,.17,1480],[.24,.17,1480]]:[[0,.24,1380]];
+  const pulses=kind==='start'?[[0,1.15,2450]]:kind==='triple'?[[0,.13,2600],[.19,.13,2600],[.38,.13,2600]]:kind==='double'?[[0,.16,2600],[.235,.16,2600]]:[[0,.24,2400]];
   for(const [delay,length,hz] of pulses){
     const t=ac.currentTime+.015+delay,osc=ac.createOscillator(),gain=ac.createGain();
     osc.type='square';osc.frequency.value=hz;
-    gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.92,t+.008);
-    gain.gain.setValueAtTime(.92,t+length*.72);gain.gain.exponentialRampToValueAtTime(.001,t+length);
+    gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.98,t+.008);
+    gain.gain.setValueAtTime(.98,t+length*.84);gain.gain.exponentialRampToValueAtTime(.001,t+length);
     osc.connect(gain);gain.connect(ac.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();};
     osc.start(t);osc.stop(t+length+.01);
   }
