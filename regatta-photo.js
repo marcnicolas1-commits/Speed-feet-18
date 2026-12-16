@@ -45,7 +45,7 @@ function create(container,onStatus,{compact=false}={}){
  function clearPreview(){if(preview){preview.off();preview.remove();preview=null;}previewReady=false;}
  function addPreview(){
   if(!allowPreview||preview)return;
-  preview=L.imageOverlay(new URL('./demo-rade-ign.jpg?v=3406',document.baseURI).href,imageBounds,{interactive:false,pane:'sfArchive',attribution:'© IGN · BD ORTHO® · Licence Ouverte'});
+  preview=L.imageOverlay(new URL('./demo-rade-ign.jpg?v=3407',document.baseURI).href,imageBounds,{interactive:false,pane:'sfArchive',attribution:'© IGN · BD ORTHO® · Licence Ouverte'});
   preview.on('load',()=>{previewReady=true;if(!loaded)report(tryOnline?'preview-loading':'preview');});
   preview.on('error',()=>{previewReady=false;if(!tryOnline)report('unavailable');});
   preview.addTo(map);

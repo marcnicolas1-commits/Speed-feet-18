@@ -20,10 +20,10 @@ const overlays=document.createElement('div');
 overlays.innerHTML=`
 <dialog id="sf-map-dialog" class="sf-full">
  <div id="sf-map" class="sf-map" aria-label="Carte GPS plein écran"></div>
- <div id="sf-wind-arrows" class="sf-wind-arrows" aria-hidden="true" hidden></div>
+ <div id="sf-wind-indicator" class="sf-wind-indicator" role="img" aria-label="Direction du vent saisi" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 55 31H39V57H25V31H9Z"/></svg></div>
  <header><button id="sf-close-map" type="button" aria-label="Retour au cadran">‹ Cadran</button><b id="sf-map-top">— nd · —</b><button id="sf-map-orient" type="button" aria-pressed="false">Nord ↑</button></header>
  <div class="sf-map-tools"><button id="sf-map-minus" type="button" aria-label="Zoom arrière">−</button><button id="sf-map-plus" type="button" aria-label="Zoom avant">+</button><button id="sf-map-wide" type="button">Vue d’ensemble</button></div>
- <aside><div class="sf-map-foot"><button id="sf-plan" type="button" aria-expanded="false">Vent</button><select id="sf-map-layer" aria-label="Fond de carte"><option value="photo">Photo IGN</option><option value="plan">Plan IGN</option><option value="schematic">Schéma GPS</option></select></div><div id="sf-plan-editor" hidden><label><input id="sf-wind-show" type="checkbox"> Flèches sur la carte</label><label>Vent venant de <input id="sf-plan-input" type="number" min="0" max="359" inputmode="numeric" value="270"> °</label><small>Axe saisi à la main · n’affecte ni la polaire ni le journal.</small></div><div id="sf-map-caption">Schéma GPS · pas une carte marine</div></aside>
+ <aside><div class="sf-map-foot"><button id="sf-plan" type="button" aria-expanded="false">Vent</button><select id="sf-map-layer" aria-label="Fond de carte"><option value="photo">Photo IGN</option><option value="plan">Plan IGN</option><option value="schematic">Schéma GPS</option></select></div><div id="sf-plan-editor" hidden><label><input id="sf-wind-show" type="checkbox"> Flèche sur la carte</label><label>Vent venant de <input id="sf-plan-input" type="number" min="0" max="359" inputmode="numeric" value="270"> °</label><small>Axe saisi à la main · n’affecte ni la polaire ni le journal.</small></div><div id="sf-map-caption">Schéma GPS · pas une carte marine</div></aside>
 </dialog>
 <dialog id="sf-prefs-dialog" class="sf-dialog"><header><b>Réglages régate</b><button id="sf-prefs-close" type="button" aria-label="Fermer">×</button></header>
  <label class="sf-checkbox"><input id="sf-auto" type="checkbox"> Passer automatiquement à la bouée suivante</label>
@@ -64,7 +64,6 @@ function persistPrefs(){try{localStorage.setItem(PREFS,JSON.stringify({...prefs,
 const miniHost=document.createElement('section');miniHost.id='sf-mini-shell';miniHost.hidden=true;
 miniHost.innerHTML='<div id="sf-mini-map" class="sf-map" aria-label="Aperçu de la carte"></div><button id="sf-mini-open" type="button" aria-label="Agrandir la carte">⤢</button><span id="sf-mini-caption"></span>';
 panel.before(miniHost);
-$('sf-wind-arrows').innerHTML=Array.from({length:160},()=>'<svg viewBox="0 0 24 24"><path d="M12 20V4m-5 5 5-5 5 5"/></svg>').join('');
 
 const nav=()=>H.active;
 function state(make=false){const n=nav();if(!n)return null;if(!n.regatta&&make)n.regatta={mode:'balade',phase:'ready',ends:{},side:null,duration:300,startAt:null,course:null,leg:0,events:[],roundNumber:1,rounds:[]};return n.regatta||null;}
@@ -241,7 +240,9 @@ function paint(force=false){
   rotation=h??0;
   $('sf-map-orient').textContent=overview&&orientation==='gps'?'Nord · vue large':!gpsUp?'Nord ↑':h===null?'Axe GPS · attente':'Axe GPS ↑';
   $('sf-map-orient').setAttribute('aria-pressed',String(gpsUp));
-  $('sf-wind-arrows').hidden=!sim;$('sf-wind-arrows').style.setProperty('--sf-wind-angle',(simWind+180-rotation)+'deg');
+  const wind=$('sf-wind-indicator');
+  wind.hidden=!sim;wind.style.setProperty('--sf-wind-angle',(simWind+180-rotation)+'deg');
+  wind.setAttribute('aria-label','Vent venant de '+simWind+' degrés');
   const k=JSON.stringify([n.id,p?.timestamp,rotation,overview,zoom,sim,simWind,s?.course?.id,s?.leg,s?.ends,mapLayer,photoStatus,navigator.onLine]);
   if(force||k!==lastMapKey){
    if(mapLayer!=='schematic')paintPhoto(s,n,p,h);
