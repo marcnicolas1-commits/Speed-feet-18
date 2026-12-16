@@ -1,5 +1,5 @@
-const CACHE='speedfeet-beta-regate-3401';
-const CORE=['./','./index.html','./styles.css?v=3401','./regatta.css?v=3401','./regatta-core.js?v=3401','./regatta-demo.js?v=3401','./regatta.js?v=3401','./navigation-store.js?v=3401','./app.js?v=3401','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='speedfeet-beta-regate-3402';
+const CORE=['./','./index.html','./styles.css?v=3402','./regatta.css?v=3402','./regatta-core.js?v=3402','./regatta-demo.js?v=3402','./regatta.js?v=3402','./regatta-audio.js?v=3402','./regatta-photo.js?v=3402','./vendor/leaflet/leaflet.js?v=3402','./vendor/leaflet/leaflet.css?v=3402','./navigation-store.js?v=3402','./app.js?v=3402','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 const coreURLs=new Set(CORE.map(x=>new URL(x,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(list=>Promise.all(list.filter(k=>k.startsWith('speedfeet-beta-regate-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
